@@ -11,7 +11,7 @@
 margin:0;
 padding:0;
 box-sizing:border-box;
-font-family:Poppins,sans-serif;
+font-family:cambria,sans-serif;
 scroll-behavior:smooth;
 }
 body{
@@ -49,11 +49,16 @@ nav ul{
 display:flex;
 gap:30px;
 list-style:none;
+align-items:center;
 }
 nav a{
 color:white;
 text-decoration:none;
 font-weight:500;
+transition: color 0.3s;
+}
+nav a:hover{
+color:#d9a76a;
 }
 .hero{
 height:100%;
@@ -84,10 +89,20 @@ text-decoration:none;
 border-radius:50px;
 margin-right:15px;
 font-weight:600;
+border:none;
+cursor:pointer;
+transition:background 0.3s, transform 0.2s;
+}
+.btn:hover{
+background:#c49255;
+transform:translateY(-2px);
 }
 .btn-outline{
 background:transparent;
 border:2px solid #d9a76a;
+}
+.btn-outline:hover{
+background:rgba(217,167,106,0.1);
 }
 section{
 padding:110px 8%;
@@ -132,9 +147,11 @@ background:#171b22;
 padding:35px;
 border-radius:20px;
 transition:.4s;
+cursor:pointer;
 }
 .card:hover{
 transform:translateY(-10px);
+box-shadow:0 10px 20px rgba(0,0,0,0.3);
 }
 .card i{
 font-size:45px;
@@ -157,10 +174,12 @@ gap:25px;
 overflow:hidden;
 border-radius:20px;
 position:relative;
+height:420px;
+cursor:pointer;
 }
 .project img{
 width:100%;
-height:420px;
+height:100%;
 object-fit:cover;
 transition:.5s;
 }
@@ -174,6 +193,29 @@ left:0;
 right:0;
 padding:25px;
 background:linear-gradient(transparent,rgba(0,0,0,.95));
+display:flex;
+justify-content:space-between;
+align-items:flex-end;
+}
+.proj-actions{
+display:none;
+gap:10px;
+z-index:10;
+}
+.proj-btn{
+border:none;
+padding:6px 12px;
+border-radius:6px;
+cursor:pointer;
+font-size:12px;
+font-weight:600;
+color:#fff;
+}
+.edit-btn{
+background:#007bff;
+}
+.delete-btn{
+background:#ff4d4d;
 }
 .stats{
 background:#171b22;
@@ -257,9 +299,14 @@ gap:15px;
 input,textarea,select{
 padding:16px;
 background:#0f1115;
-border:none;
+border:1px solid #222;
 color:white;
 border-radius:10px;
+outline:none;
+transition:border-color 0.3s;
+}
+input:focus,textarea:focus,select:focus{
+border-color:#d9a76a;
 }
 button{
 padding:16px;
@@ -269,6 +316,10 @@ color:white;
 font-weight:700;
 border-radius:10px;
 cursor:pointer;
+transition:background 0.3s;
+}
+button:hover{
+background:#c49255;
 }
 .newsletter{
 background:#d9a76a;
@@ -334,6 +385,159 @@ text-decoration:none;
 color:white;
 font-size:20px;
 }
+#admin-auth-overlay{
+display:none;
+position:fixed;
+top:0;left:0;width:100%;height:100%;
+background:rgba(15,17,21,0.95);
+z-index:2000;
+justify-content:center;
+align-items:center;
+backdrop-filter:blur(10px);
+padding:20px;
+}
+.auth-container{
+background:#171b22;
+padding:40px;
+border-radius:20px;
+width:100%;
+max-width:420px;
+border:1px solid #d9a76a;
+box-shadow:0 15px 30px rgba(0,0,0,0.5);
+}
+#admin-dashboard{
+display:none;
+background:#171b22;
+padding:40px;
+border-radius:25px;
+margin-top:50px;
+border:2px dashed #d9a76a;
+}
+.dashboard-head{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:25px;
+border-bottom:1px solid #222;
+padding-bottom:15px;
+}
+.admin-badge{
+background:rgba(217,167,106,0.15);
+color:#d9a76a;
+padding:6px 15px;
+border-radius:30px;
+font-size:13px;
+font-weight:600;
+cursor:pointer;
+display:none;
+border:1px solid #d9a76a;
+}
+#details-modal{
+display:none;
+position:fixed;
+top:0;left:0;width:100%;height:100%;
+background:rgba(0,0,0,0.85);
+z-index:3000;
+justify-content:center;
+align-items:center;
+backdrop-filter:blur(8px);
+padding:20px;
+}
+.modal-content{
+background:#171b22;
+max-width:800px;
+width:100%;
+border-radius:20px;
+overflow:hidden;
+border:1px solid #d9a76a;
+position:relative;
+display:grid;
+grid-template-columns:1fr 1fr;
+}
+.modal-img{
+width:100%;
+height:100%;
+min-height:400px;
+object-fit:cover;
+}
+.modal-body{
+padding:40px;
+display:flex;
+flex-direction:column;
+justify-content:center;
+}
+.modal-close{
+position:absolute;
+top:20px;
+right:20px;
+font-size:24px;
+color:#fff;
+cursor:pointer;
+background:none;
+border:none;
+}
+.admin-tabs{
+display:flex;
+gap:10px;
+margin-bottom:20px;
+border-bottom:1px solid #222;
+padding-bottom:15px;
+}
+.tab-btn{
+background:none;
+border:1px solid #333;
+color:#bdbdbd;
+padding:10px 20px;
+border-radius:8px;
+cursor:pointer;
+font-weight:600;
+transition:all 0.3s;
+}
+.tab-btn.active{
+background:#d9a76a;
+color:white;
+border-color:#d9a76a;
+}
+.consultations-table-wrapper{
+overflow-x:auto;
+margin-top:15px;
+}
+.consultations-table{
+width:100%;
+border-collapse:collapse;
+text-align:left;
+font-size:14px;
+}
+.consultations-table th, .consultations-table td{
+padding:14px 16px;
+border-bottom:1px solid #222;
+}
+.consultations-table th{
+background:#0f1115;
+color:#d9a76a;
+font-weight:600;
+}
+.consultations-table tr:hover td{
+background:rgba(255,255,255,0.02);
+}
+.consultations-empty{
+text-align:center;
+padding:40px;
+color:#777;
+font-style:italic;
+}
+@media(max-width:768px){
+.modal-content{
+grid-template-columns:1fr;
+}
+.modal-img{
+min-height:250px;
+height:250px;
+}
+.modal-body{
+padding:25px;
+}
+}
 @media(max-width:900px){
 .hero h1{
 font-size:48px;
@@ -361,6 +565,7 @@ flex-direction:column;
 <li><a href="#projects">Projects</a></li>
 <li><a href="#team">Team</a></li>
 <li><a href="#contact">Contact</a></li>
+<li><span id="nav-badge" class="admin-badge" onclick="confirmLogout()">Admin Mode</span></li>
 </ul>
 </nav>
 
@@ -373,6 +578,29 @@ flex-direction:column;
 </div>
 </div>
 </header>
+
+<div id="admin-auth-overlay">
+<div class="auth-container">
+<h3 style="margin-bottom:25px;color:#d9a76a;text-align:center;font-size:24px;">Security Verification</h3>
+<form id="auth-form">
+<input type="email" id="auth-user" placeholder="Email Address" required>
+<input type="password" id="auth-pass" placeholder="Password" required>
+<button type="submit" style="margin-top:10px;">Verify Identity</button>
+<button type="button" style="background:#222;margin-top:5px;" onclick="hideAuthModal()">Cancel</button>
+</form>
+</div>
+</div>
+
+<div id="details-modal" onclick="closeDetailsModal(event)">
+<div class="modal-content" onclick="event.stopPropagation()">
+<button class="modal-close" onclick="closeDetailsModal(event)">&times;</button>
+<img src="" id="modal-project-img" class="modal-img">
+<div class="modal-body">
+<h2 id="modal-project-title" style="color:#d9a76a;margin-bottom:15px;font-size:32px;"></h2>
+<p id="modal-project-desc" style="color:#cfcfcf;line-height:1.8;font-size:16px;"></p>
+</div>
+</div>
+</div>
 
 <section id="about">
 <div class="about">
@@ -389,37 +617,37 @@ flex-direction:column;
 <p class="section-sub">Comprehensive architectural and design solutions tailored for modern living and business environments.</p>
 
 <div class="services">
-<div class="card">
+<div class="card" onclick="openServiceDetails('Architecture Design', 'Innovative architectural planning and development. Our comprehensive process blends state-of-the-art structural geometry with environmentally sustainable design parameters to craft residences, dynamic workspaces, and modern community landmarks built for the future.')">
 <i class="fas fa-building"></i>
 <h3>Architecture Design</h3>
 <p>Innovative architectural planning and development.</p>
 </div>
 
-<div class="card">
+<div class="card" onclick="openServiceDetails('Interior Design', 'Luxury interiors crafted around your lifestyle. We select custom textiles, integrated premium smart automation layout concepts, and highly personalized spaces that perfectly strike a balance between high-end ergonomics and beautiful aesthetic atmospheres.')">
 <i class="fas fa-couch"></i>
 <h3>Interior Design</h3>
 <p>Luxury interiors crafted around your lifestyle.</p>
 </div>
 
-<div class="card">
+<div class="card" onclick="openServiceDetails('Urban Planning', 'Smart city and community development projects. Our solutions introduce multi-modal transport frameworks, dense utility accessibility corridors, sustainable zoning models, and strategic ecological mitigation systems for growing metropolitan grids.')">
 <i class="fas fa-city"></i>
 <h3>Urban Planning</h3>
 <p>Smart city and community development projects.</p>
 </div>
 
-<div class="card">
+<div class="card" onclick="openServiceDetails('Landscape Design', 'Sustainable outdoor environments and green spaces. We plan immersive low-impact botanical integration networks, native microclimate flora support designs, natural surface drainage lines, and scenic open-air pavilions tailored around geographical land profiles.')">
 <i class="fas fa-tree"></i>
 <h3>Landscape Design</h3>
 <p>Sustainable outdoor environments and green spaces.</p>
 </div>
 
-<div class="card">
+<div class="card" onclick="openServiceDetails('3D Visualization', 'Photorealistic renders and virtual walkthroughs. Utilizing premium global illuminating pipelines and exact physical material calculations, we allow spatial planners to step directly inside custom-modeled architectural visions before building groundworks.')">
 <i class="fas fa-ruler-combined"></i>
 <h3>3D Visualization</h3>
 <p>Photorealistic renders and virtual walkthroughs.</p>
 </div>
 
-<div class="card">
+<div class="card" onclick="openServiceDetails('Construction Consulting', 'Professional project supervision and execution. Our team guides active supply workflows, material verification tests, engineering compliance audits, cost control models, and safe timelines from foundational layout to structural completion.')">
 <i class="fas fa-hammer"></i>
 <h3>Construction Consulting</h3>
 <p>Professional project supervision and execution.</p>
@@ -429,26 +657,50 @@ flex-direction:column;
 
 <section id="projects">
 <h2 class="section-title">Featured Projects</h2>
+<p class="section-sub">A curated gallery of architectural masterworks and spaces created globally.</p>
 
-<div class="projects">
-<div class="project">
-<img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80">
-<div class="overlay">
-<h3>Corporate Business Tower</h3>
-</div>
-</div>
+<div class="projects" id="projects-view-port"></div>
 
-<div class="project">
-<img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80">
-<div class="overlay">
-<h3>Luxury Residential Villa</h3>
-</div>
+<div id="admin-dashboard">
+<div class="dashboard-head">
+<h3 style="color:#d9a76a;font-size:22px;">Administrative Workspace</h3>
 </div>
 
-<div class="project">
-<img src="https://images.unsplash.com/photo-1460317442991-0ec209397118?auto=format&fit=crop&w=1200&q=80">
-<div class="overlay">
-<h3>Skyline Apartments</h3>
+<div class="admin-tabs">
+<button class="tab-btn active" id="tab-projects-btn" onclick="switchAdminTab('projects')"><i class="fas fa-images"></i> Manage Projects</button>
+<button class="tab-btn" id="tab-consultations-btn" onclick="switchAdminTab('consultations')"><i class="fas fa-envelope-open-text"></i> Consultations Logs (<span id="consult-count">0</span>)</button>
+</div>
+
+<div id="admin-projects-section">
+<h4 style="color:#d9a76a;font-size:18px;margin-bottom:15px;" id="dashboard-title">Add New Project</h4>
+<form id="dashboard-form">
+<input type="hidden" id="edit-target-id">
+<input type="text" id="form-title" placeholder="Project Name" required>
+<input type="url" id="form-image" placeholder="Image URL (Direct File Link)" required>
+<textarea id="form-desc" placeholder="Project Details / Description" rows="4" required></textarea>
+<div style="display:flex;gap:10px;">
+<button type="submit" style="flex:1;" id="form-submit-btn">Save Project</button>
+<button type="button" id="form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetDashboardForm()">Cancel Edit</button>
+</div>
+</form>
+</div>
+
+<div id="admin-consultations-section" style="display:none;">
+<h4 style="color:#d9a76a;font-size:18px;margin-bottom:10px;">Client Consultation Enquiries</h4>
+<p style="color:#bdbdbd;font-size:13px;margin-bottom:20px;">Review form submissions received from prospective clients.</p>
+<div class="consultations-table-wrapper">
+<table class="consultations-table">
+<thead>
+<tr>
+<th>Date & Time</th>
+<th>Client Details</th>
+<th>Scope</th>
+<th>Project Requirements Context</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="consultations-table-body"></tbody>
+</table>
 </div>
 </div>
 </div>
@@ -515,27 +767,28 @@ flex-direction:column;
 <h2 class="section-title">Book a Consultation</h2>
 
 <div class="contact-box">
-<form>
-<input type="text" placeholder="Full Name">
-<input type="email" placeholder="Email Address">
-<input type="tel" placeholder="Phone Number">
-<select>
+<form id="consultation-booking-form" onsubmit="captureConsultationForm(event)">
+<input type="text" id="c-name" placeholder="Full Name" required>
+<input type="email" id="c-email" placeholder="Email Address" required>
+<input type="tel" id="c-phone" placeholder="Phone Number" required>
+<select id="c-scope" required>
+<option value="" disabled selected hidden>Select Project Scope</option>
 <option>Residential Project</option>
 <option>Commercial Project</option>
 <option>Interior Design</option>
 <option>Urban Planning</option>
 </select>
-<textarea rows="6" placeholder="Project Details"></textarea>
-<button>Schedule Meeting</button>
+<textarea id="c-details" rows="6" placeholder="Project Details" required></textarea>
+<button type="submit">Schedule Meeting</button>
 </form>
 </div>
 </section>
 
 <section class="newsletter">
 <h2>Join Our Newsletter</h2>
-<form>
-<input type="email" placeholder="Enter your email">
-<button>Subscribe</button>
+<form onsubmit="event.preventDefault(); alert('Subscription recorded.'); this.reset();">
+<input type="email" placeholder="Enter your email" required>
+<button type="submit">Subscribe</button>
 </form>
 </section>
 
@@ -548,25 +801,18 @@ flex-direction:column;
 
 <div>
 <h3>Quick Links</h3>
-<p><a href="#">About</a></p>
-<p><a href="#">Services</a></p>
-<p><a href="#">Projects</a></p>
+<p><a href="#">About</a></p><p><a href="#">Services</a></p><p><a href="#">Projects</a></p>
 </div>
 
 <div>
 <h3>Contact</h3>
-<p>info@archtecurehub.com</p>
-<p>+254 700 000 000</p>
-<p>Nairobi, Kenya</p>
+<p>info@archtecurehub.com</p><p>+254 700 000 000</p><p>Nairobi, Kenya</p>
 </div>
 
 <div>
 <h3>Follow Us</h3>
 <div class="social">
-<a href="#"><i class="fab fa-facebook"></i></a>
-<a href="#"><i class="fab fa-instagram"></i></a>
-<a href="#"><i class="fab fa-linkedin"></i></a>
-<a href="#"><i class="fab fa-x-twitter"></i></a>
+<a href="#"><i class="fab fa-facebook"></i></a><a href="#"><i class="fab fa-instagram"></i></a><a href="#"><i class="fab fa-linkedin"></i></a><a href="#"><i class="fab fa-x-twitter"></i></a>
 </div>
 </div>
 </div>
@@ -580,5 +826,283 @@ flex-direction:column;
 <i class="fas fa-arrow-up"></i>
 </a>
 
+<script>
+const fallbackDataset = [
+{ id: 1001, title: "Corporate Business Tower", image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80", desc: "A modern corporate building offering sustainable multi-story offices, high-tech engineering structures, and an iconic glass facade towering over the metropolitan landscape." },
+{ id: 1002, title: "Luxury Residential Villa", image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80", desc: "Crafted around open-plan layouts, premium organic stone fixtures, smart integration, and panoramic glass framing designed to fuse indoor space with natural landscapes seamlessly." },
+{ id: 1003, title: "Skyline Apartments", image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?auto=format&fit=crop&w=1200&q=80", desc: "High-density residential urban living upgraded with solar capture facilities, localized community green zones, and robust contemporary structural planning." },
+{ id: 1004, title: "Nordic Eco-Lodge", image: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=1200&q=80", desc: "A sustainable timber escape focused on minimizing ecological footprints while optimizing interior warmth and cross-ventilation principles." },
+{ id: 1005, title: "Metropolitan Library", image: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1200&q=80", desc: "An expansive civic institution utilizing sweeping concrete forms, complex structural geometry, and extensive reading halls bathed in diffuse daylight grids." },
+{ id: 1006, title: "Minimalist Waterfront Pavilion", image: "https://images.unsplash.com/photo-1549556259-3464d6fed0e2?auto=format&fit=crop&w=1200&q=80", desc: "A low-profile concrete pavilion interacting perfectly with coastal environments, utilizing stark horizontal slabs and massive glass panels." },
+{ id: 1007, title: "Futuristic Museum of Science", image: "https://images.unsplash.com/photo-1558588942-930faae5a389?auto=format&fit=crop&w=1200&q=80", desc: "An architectural wonder displaying complex fluid curves, polished metallic panels, and immersive exhibitions lit by intelligent energy-efficient arrays." },
+{ id: 1008, title: "Desert Oasis Resort", image: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80", desc: "A premium luxury getaway built using thermal clay variants and naturally cooling architectural layouts, featuring hidden interior courtyard pools." },
+{ id: 1009, title: "Biophilic Innovation Center", image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80", desc: "A modern co-working corporate workspace featuring fully integrated vertical indoor living walls, high-clearance glass glasshouses, and purified oxygen loops." }
+];
+
+
+const fallbackConsultations = [
+{ id: 1, date: "2026-07-15 14:22", name: "Alice Green", email: "alice@example.com", phone: "+254 711 222 333", scope: "Residential Project", details: "Looking to build a sustainable multi-story cottage near Nakuru. Interested in low eco footprint materials." },
+{ id: 2, date: "2026-07-17 09:05", name: "Robert K.", email: "robert@apexholdings.co.ke", phone: "+254 733 444 555", scope: "Commercial Project", details: "Need a comprehensive layout restructuring and interior design blueprint proposal for an office complex floor." }
+];
+
+if(!localStorage.getItem('arch_hub_payload')){
+localStorage.setItem('arch_hub_payload', JSON.stringify(fallbackDataset));
+}
+if(!localStorage.getItem('arch_hub_consultations')){
+localStorage.setItem('arch_hub_consultations', JSON.stringify(fallbackConsultations));
+}
+
+let sessionState = sessionStorage.getItem('arch_admin_token') === 'verified';
+
+window.addEventListener('keydown', function(event){
+if(event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'l'){
+event.preventDefault();
+document.getElementById('admin-auth-overlay').style.display = 'flex';
+document.getElementById('auth-user').focus();
+}
+});
+
+function hideAuthModal(){
+document.getElementById('admin-auth-overlay').style.display = 'none';
+document.getElementById('auth-form').reset();
+}
+
+document.getElementById('auth-form').addEventListener('submit', function(event){
+event.preventDefault();
+const user = document.getElementById('auth-user').value;
+const pass = document.getElementById('auth-pass').value;
+if(user === 'developeracaciabooks@gmail.com' && pass === 'admin123'){
+sessionStorage.setItem('arch_admin_token', 'verified');
+sessionState = true;
+hideAuthModal();
+refreshView();
+}else{
+alert('Authorization failed.');
+}
+});
+
+function confirmLogout(){
+if(confirm('Exit Administrative Mode?')){
+sessionStorage.removeItem('arch_admin_token');
+sessionState = false;
+resetDashboardForm();
+refreshView();
+}
+}
+
+function switchAdminTab(tab){
+const projBtn = document.getElementById('tab-projects-btn');
+const consBtn = document.getElementById('tab-consultations-btn');
+const projSec = document.getElementById('admin-projects-section');
+const consSec = document.getElementById('admin-consultations-section');
+if(tab === 'projects'){
+projBtn.classList.add('active');
+consBtn.classList.remove('active');
+projSec.style.display = 'block';
+consSec.style.display = 'none';
+} else {
+consBtn.classList.add('active');
+projBtn.classList.remove('active');
+projSec.style.display = 'none';
+consSec.style.display = 'block';
+renderConsultations();
+}
+}
+
+function captureConsultationForm(event){
+event.preventDefault();
+const name = document.getElementById('c-name').value;
+const email = document.getElementById('c-email').value;
+const phone = document.getElementById('c-phone').value;
+const scope = document.getElementById('c-scope').value;
+const details = document.getElementById('c-details').value;
+const now = new Date();
+const timestamp = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+const newConsultation = {
+id: Date.now(),
+date: timestamp,
+name: name,
+email: email,
+phone: phone,
+scope: scope,
+details: details
+};
+let list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
+list.unshift(newConsultation);
+localStorage.setItem('arch_hub_consultations', JSON.stringify(list));
+alert('Consultation request captured successfully.');
+document.getElementById('consultation-booking-form').reset();
+updateConsultationCounter();
+if(sessionState) {
+renderConsultations();
+}
+}
+
+function updateConsultationCounter(){
+const list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
+document.getElementById('consult-count').innerText = list.length;
+}
+
+function renderConsultations(){
+const tbody = document.getElementById('consultations-table-body');
+const list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
+tbody.innerHTML = '';
+if(list.length === 0){
+tbody.innerHTML = `<tr><td colspan="5" class="consultations-empty">No consultation enquiries found in history log.</td></tr>`;
+return;
+}
+list.forEach(item => {
+const tr = document.createElement('tr');
+tr.innerHTML = `
+<td style="white-space:nowrap;color:#d9a76a;">${item.date}</td>
+<td>
+<strong>${item.name}</strong><br>
+<span style="font-size:12px;color:#bdbdbd;"><i class="fas fa-envelope"></i> ${item.email}</span><br>
+<span style="font-size:12px;color:#bdbdbd;"><i class="fas fa-phone"></i> ${item.phone}</span>
+</td>
+<td><span style="background:rgba(217,167,106,0.1);color:#d9a76a;padding:4px 8px;border-radius:4px;font-size:12px;font-weight:600;">${item.scope}</span></td>
+<td style="color:#cfcfcf;line-height:1.5;max-width:350px;word-wrap:break-word;">${item.details}</td>
+<td>
+<button class="proj-btn delete-btn" onclick="deleteConsultation(${item.id})"><i class="fas fa-trash"></i> Remove</button>
+</td>
+`;
+tbody.appendChild(tr);
+});
+}
+
+function deleteConsultation(id){
+if(confirm('Permanently purge this consultation log reference?')){
+let list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
+list = list.filter(item => item.id !== id);
+localStorage.setItem('arch_hub_consultations', JSON.stringify(list));
+updateConsultationCounter();
+renderConsultations();
+}
+}
+
+function refreshView(){
+const port = document.getElementById('projects-view-port');
+const panel = document.getElementById('admin-dashboard');
+const badge = document.getElementById('nav-badge');
+const data = JSON.parse(localStorage.getItem('arch_hub_payload'));
+port.innerHTML = '';
+data.forEach(item => {
+const el = document.createElement('div');
+el.className = 'project';
+el.setAttribute('onclick', `openDetailsModal(${item.id})`);
+el.innerHTML = `
+<img src="${item.image}">
+<div class="overlay">
+<h3>${item.title}</h3>
+<div class="proj-actions" style="display: ${sessionState ? 'flex' : 'none'};">
+<button class="proj-btn edit-btn" onclick="event.stopPropagation(); triggerEdit(${item.id})">Edit</button>
+<button class="proj-btn delete-btn" onclick="event.stopPropagation(); triggerDelete(${item.id})">Delete</button>
+</div>
+</div>
+`;
+port.appendChild(el);
+});
+updateConsultationCounter();
+if(sessionState){
+panel.style.display = 'block';
+badge.style.display = 'inline-block';
+renderConsultations();
+}else{
+panel.style.display = 'none';
+badge.style.display = 'none';
+}
+}
+
+document.getElementById('dashboard-form').addEventListener('submit', function(event){
+event.preventDefault();
+if(!sessionState) return;
+const idField = document.getElementById('edit-target-id').value;
+const titleField = document.getElementById('form-title').value;
+const imageField = document.getElementById('form-image').value;
+const descField = document.getElementById('form-desc').value;
+let currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
+if(idField){
+currentData = currentData.map(item => {
+if(item.id === parseInt(idField)){
+return { ...item, title: titleField, image: imageField, desc: descField };
+}
+return item;
+});
+}else{
+const newRecord = {
+id: Date.now(),
+title: titleField,
+image: imageField,
+desc: descField
+};
+currentData.push(newRecord);
+}
+localStorage.setItem('arch_hub_payload', JSON.stringify(currentData));
+resetDashboardForm();
+refreshView();
+});
+
+function triggerEdit(id){
+if(!sessionState) return;
+switchAdminTab('projects');
+const currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
+const match = currentData.find(item => item.id === id);
+if(match){
+document.getElementById('edit-target-id').value = match.id;
+document.getElementById('form-title').value = match.title;
+document.getElementById('form-image').value = match.image;
+document.getElementById('form-desc').value = match.desc || '';
+document.getElementById('dashboard-title').innerText = 'Modify Project Data';
+document.getElementById('form-submit-btn').innerText = 'Update Changes';
+document.getElementById('form-cancel-btn').style.display = 'inline-block';
+document.getElementById('admin-dashboard').scrollIntoView();
+}
+}
+
+function resetDashboardForm(){
+document.getElementById('dashboard-form').reset();
+document.getElementById('edit-target-id').value = '';
+document.getElementById('dashboard-title').innerText = 'Add New Project';
+document.getElementById('form-submit-btn').innerText = 'Save Project';
+document.getElementById('form-cancel-btn').style.display = 'none';
+}
+
+function triggerDelete(id){
+if(!sessionState) return;
+if(confirm('Permanently purge this item from history?')){
+let currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
+currentData = currentData.filter(item => item.id !== id);
+localStorage.setItem('arch_hub_payload', JSON.stringify(currentData));
+if(document.getElementById('edit-target-id').value == id){
+resetDashboardForm();
+}
+refreshView();
+}
+}
+
+function openDetailsModal(id){
+const currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
+const match = currentData.find(item => item.id === id);
+if(match){
+document.getElementById('modal-project-img').src = match.image;
+document.getElementById('modal-project-title').innerText = match.title;
+document.getElementById('modal-project-desc').innerText = match.desc || 'No additional details provided for this project.';
+document.getElementById('details-modal').style.display = 'flex';
+}
+}
+
+function openServiceDetails(title, description){
+document.getElementById('modal-project-img').src = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80";
+document.getElementById('modal-project-title').innerText = title;
+document.getElementById('modal-project-desc').innerText = description;
+document.getElementById('details-modal').style.display = 'flex';
+}
+
+function closeDetailsModal(event){
+document.getElementById('details-modal').style.display = 'none';
+}
+
+document.addEventListener("DOMContentLoaded", refreshView);
+</script>
 </body>
 </html>
