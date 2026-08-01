@@ -301,6 +301,38 @@ z-index:10;
 .admin-item-actions.visible{
 display:flex;
 }
+.image-upload-row{
+display:flex;
+align-items:center;
+gap:8px;
+}
+.image-upload-row input[type="text"],
+.image-upload-row input[type="url"]{
+flex:1;
+}
+.upload-btn-label{
+padding:16px 18px;
+background:#222;
+border-radius:10px;
+cursor:pointer;
+font-size:13px;
+font-weight:600;
+color:#d9a76a;
+white-space:nowrap;
+border:1px solid #333;
+transition:background 0.3s;
+}
+.upload-btn-label:hover{
+background:#2a2a2a;
+}
+.image-preview{
+display:none;
+width:80px;
+height:80px;
+object-fit:cover;
+border-radius:10px;
+border:1px solid #333;
+}
 .member img{
 width:100%;
 height:350px;
@@ -781,7 +813,12 @@ flex-direction:column;
 <form id="dashboard-form">
 <input type="hidden" id="edit-target-id">
 <input type="text" id="form-title" placeholder="Project Name" required>
-<input type="url" id="form-image" placeholder="Image URL (Direct File Link)" required>
+<div class="image-upload-row">
+<input type="text" id="form-image" placeholder="Image URL, or upload from your device" required>
+<label class="upload-btn-label" for="form-image-file"><i class="fas fa-upload"></i> Upload</label>
+<input type="file" id="form-image-file" accept="image/*" style="display:none;">
+</div>
+<img id="form-image-preview" class="image-preview" alt="Preview">
 <textarea id="form-desc" placeholder="Project Details / Description" rows="4" required></textarea>
 <div style="display:flex;gap:10px;">
 <button type="submit" style="flex:1;" id="form-submit-btn">Save Project</button>
@@ -812,7 +849,12 @@ flex-direction:column;
 <form id="gallery-dashboard-form">
 <input type="hidden" id="gallery-edit-target-id">
 <input type="text" id="gallery-form-title" placeholder="Image Title / Caption" required>
-<input type="url" id="gallery-form-image" placeholder="Image URL (Direct File Link)" required>
+<div class="image-upload-row">
+<input type="text" id="gallery-form-image" placeholder="Image URL, or upload from your device" required>
+<label class="upload-btn-label" for="gallery-form-image-file"><i class="fas fa-upload"></i> Upload</label>
+<input type="file" id="gallery-form-image-file" accept="image/*" style="display:none;">
+</div>
+<img id="gallery-form-image-preview" class="image-preview" alt="Preview">
 <div style="display:flex;gap:10px;">
 <button type="submit" style="flex:1;" id="gallery-form-submit-btn">Save Image</button>
 <button type="button" id="gallery-form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetGalleryForm()">Cancel Edit</button>
@@ -827,7 +869,12 @@ flex-direction:column;
 <input type="hidden" id="team-edit-target-id">
 <input type="text" id="team-form-name" placeholder="Full Name" required>
 <input type="text" id="team-form-role" placeholder="Role / Title" required>
-<input type="url" id="team-form-image" placeholder="Photo URL (Direct File Link)" required>
+<div class="image-upload-row">
+<input type="text" id="team-form-image" placeholder="Photo URL, or upload from your device" required>
+<label class="upload-btn-label" for="team-form-image-file"><i class="fas fa-upload"></i> Upload</label>
+<input type="file" id="team-form-image-file" accept="image/*" style="display:none;">
+</div>
+<img id="team-form-image-preview" class="image-preview" alt="Preview">
 <div style="display:flex;gap:10px;">
 <button type="submit" style="flex:1;" id="team-form-submit-btn">Save Member</button>
 <button type="button" id="team-form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetTeamForm()">Cancel Edit</button>
@@ -1259,6 +1306,9 @@ document.getElementById('form-desc').value = match.desc || '';
 document.getElementById('dashboard-title').innerText = 'Modify Project Data';
 document.getElementById('form-submit-btn').innerText = 'Update Changes';
 document.getElementById('form-cancel-btn').style.display = 'inline-block';
+const preview = document.getElementById('form-image-preview');
+preview.src = match.image;
+preview.style.display = match.image ? 'block' : 'none';
 document.getElementById('admin').scrollIntoView();
 }
 }
@@ -1269,6 +1319,7 @@ document.getElementById('edit-target-id').value = '';
 document.getElementById('dashboard-title').innerText = 'Add New Project';
 document.getElementById('form-submit-btn').innerText = 'Save Project';
 document.getElementById('form-cancel-btn').style.display = 'none';
+document.getElementById('form-image-preview').style.display = 'none';
 }
 
 function triggerDelete(id){
@@ -1381,6 +1432,9 @@ document.getElementById('gallery-form-image').value = match.image;
 document.getElementById('gallery-dashboard-title').innerText = 'Modify Gallery Image';
 document.getElementById('gallery-form-submit-btn').innerText = 'Update Changes';
 document.getElementById('gallery-form-cancel-btn').style.display = 'inline-block';
+const preview = document.getElementById('gallery-form-image-preview');
+preview.src = match.image;
+preview.style.display = match.image ? 'block' : 'none';
 document.getElementById('admin').scrollIntoView();
 }
 }
@@ -1391,6 +1445,7 @@ document.getElementById('gallery-edit-target-id').value = '';
 document.getElementById('gallery-dashboard-title').innerText = 'Add New Gallery Image';
 document.getElementById('gallery-form-submit-btn').innerText = 'Save Image';
 document.getElementById('gallery-form-cancel-btn').style.display = 'none';
+document.getElementById('gallery-form-image-preview').style.display = 'none';
 }
 
 function triggerGalleryDelete(id){
@@ -1442,6 +1497,9 @@ document.getElementById('team-form-image').value = match.image;
 document.getElementById('team-dashboard-title').innerText = 'Modify Team Member';
 document.getElementById('team-form-submit-btn').innerText = 'Update Changes';
 document.getElementById('team-form-cancel-btn').style.display = 'inline-block';
+const preview = document.getElementById('team-form-image-preview');
+preview.src = match.image;
+preview.style.display = match.image ? 'block' : 'none';
 document.getElementById('admin').scrollIntoView();
 }
 }
@@ -1452,6 +1510,7 @@ document.getElementById('team-edit-target-id').value = '';
 document.getElementById('team-dashboard-title').innerText = 'Add New Team Member';
 document.getElementById('team-form-submit-btn').innerText = 'Save Member';
 document.getElementById('team-form-cancel-btn').style.display = 'none';
+document.getElementById('team-form-image-preview').style.display = 'none';
 }
 
 function triggerTeamDelete(id){
@@ -1515,8 +1574,42 @@ const hash = window.location.hash.replace('#','');
 if(hash) showPage(hash);
 });
 
+function setupImageUpload(fileInputId, textInputId, previewId){
+const fileInput = document.getElementById(fileInputId);
+const textInput = document.getElementById(textInputId);
+const preview = document.getElementById(previewId);
+if(!fileInput || !textInput || !preview) return;
+fileInput.addEventListener('change', function(){
+const file = this.files && this.files[0];
+if(!file) return;
+if(file.size > 4 * 1024 * 1024){
+alert('Please choose an image smaller than 4MB — large files can exceed the browser\'s storage limit.');
+fileInput.value = '';
+return;
+}
+const reader = new FileReader();
+reader.onload = function(e){
+textInput.value = e.target.result;
+preview.src = e.target.result;
+preview.style.display = 'block';
+};
+reader.readAsDataURL(file);
+});
+textInput.addEventListener('input', function(){
+if(textInput.value){
+preview.src = textInput.value;
+preview.style.display = 'block';
+}else{
+preview.style.display = 'none';
+}
+});
+}
+
 document.addEventListener("DOMContentLoaded", function(){
 refreshView();
+setupImageUpload('form-image-file', 'form-image', 'form-image-preview');
+setupImageUpload('gallery-form-image-file', 'gallery-form-image', 'gallery-form-image-preview');
+setupImageUpload('team-form-image-file', 'team-form-image', 'team-form-image-preview');
 const initialHash = window.location.hash.replace('#','');
 showPage(initialHash || 'home');
 });
