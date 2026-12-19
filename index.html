@@ -1,1618 +1,513 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Archtecure Hub | Architecture & Interior Design</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-<style>
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:cambria,sans-serif;
-scroll-behavior:smooth;
-}
-body{
-background:#0f1115;
-color:#fff;
-overflow-x:hidden;
-}
-header{
-height:100vh;
-background:
-linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),
-url('https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=1920&q=80');
-background-size:cover;
-background-position:center;
-}
-nav{
-position:fixed;
-top:0;
-width:100%;
-padding:20px 8%;
-display:flex;
-justify-content:space-between;
-align-items:center;
-background:rgba(0,0,0,.35);
-backdrop-filter:blur(15px);
-z-index:1000;
-}
-.logo{
-font-size:30px;
-font-weight:800;
-letter-spacing:2px;
-color:#d9a76a;
-}
-nav ul{
-display:flex;
-gap:30px;
-list-style:none;
-align-items:center;
-}
-nav a{
-color:white;
-text-decoration:none;
-font-weight:500;
-transition: color 0.3s;
-}
-nav a:hover{
-color:#d9a76a;
-}
-nav a.active-link{
-color:#d9a76a;
-}
-.page{
-display:none;
-}
-.page.active{
-display:block;
-}
-.page-banner{
-padding:180px 8% 60px;
-text-align:center;
-}
-.page-banner h1{
-font-size:52px;
-margin-bottom:15px;
-}
-.page-banner p{
-color:#bdbdbd;
-max-width:700px;
-margin:auto;
-}
-.gallery{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-gap:25px;
-}
-.gallery-item{
-overflow:hidden;
-border-radius:20px;
-position:relative;
-height:280px;
-cursor:pointer;
-}
-.gallery-item img{
-width:100%;
-height:100%;
-object-fit:cover;
-transition:.5s;
-}
-.gallery-item:hover img{
-transform:scale(1.1);
-}
-.gallery-item .overlay{
-padding:18px;
-}
-.gallery-item .overlay h3{
-font-size:16px;
-}
-.hero{
-height:100%;
-display:flex;
-align-items:center;
-padding:0 8%;
-}
-.hero-content{
-max-width:750px;
-}
-.hero h1{
-font-size:78px;
-line-height:1;
-margin-bottom:25px;
-}
-.hero p{
-font-size:20px;
-line-height:1.8;
-margin-bottom:35px;
-color:#ddd;
-}
-.btn{
-display:inline-block;
-padding:16px 35px;
-background:#d9a76a;
-color:#fff;
-text-decoration:none;
-border-radius:50px;
-margin-right:15px;
-font-weight:600;
-border:none;
-cursor:pointer;
-transition:background 0.3s, transform 0.2s;
-}
-.btn:hover{
-background:#c49255;
-transform:translateY(-2px);
-}
-.btn-outline{
-background:transparent;
-border:2px solid #d9a76a;
-}
-.btn-outline:hover{
-background:rgba(217,167,106,0.1);
-}
-section{
-padding:110px 8%;
-}
-.section-title{
-font-size:50px;
-text-align:center;
-margin-bottom:20px;
-}
-.section-sub{
-text-align:center;
-max-width:700px;
-margin:auto;
-color:#bdbdbd;
-margin-bottom:60px;
-}
-.about{
-display:grid;
-grid-template-columns:1fr 1fr;
-gap:60px;
-align-items:center;
-}
-.about img{
-width:100%;
-border-radius:20px;
-}
-.about h2{
-font-size:42px;
-margin-bottom:20px;
-}
-.about p{
-line-height:1.9;
-color:#cfcfcf;
-}
-.services{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-gap:25px;
-}
-.card{
-background:#171b22;
-padding:35px;
-border-radius:20px;
-transition:.4s;
-cursor:pointer;
-position:relative;
-}
-.card:hover{
-transform:translateY(-10px);
-box-shadow:0 10px 20px rgba(0,0,0,0.3);
-}
-.card i{
-font-size:45px;
-color:#d9a76a;
-margin-bottom:20px;
-}
-.card h3{
-margin-bottom:15px;
-}
-.card p{
-color:#bdbdbd;
-line-height:1.7;
-}
-.projects{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(330px,1fr));
-gap:25px;
-}
-.project{
-overflow:hidden;
-border-radius:20px;
-position:relative;
-height:420px;
-cursor:pointer;
-}
-.project img{
-width:100%;
-height:100%;
-object-fit:cover;
-transition:.5s;
-}
-.project:hover img{
-transform:scale(1.1);
-}
-.overlay{
-position:absolute;
-bottom:0;
-left:0;
-right:0;
-padding:25px;
-background:linear-gradient(transparent,rgba(0,0,0,.95));
-display:flex;
-justify-content:space-between;
-align-items:flex-end;
-}
-.proj-actions{
-display:none;
-gap:10px;
-z-index:10;
-}
-.proj-btn{
-border:none;
-padding:6px 12px;
-border-radius:6px;
-cursor:pointer;
-font-size:12px;
-font-weight:600;
-color:#fff;
-}
-.edit-btn{
-background:#007bff;
-}
-.delete-btn{
-background:#ff4d4d;
-}
-.stats{
-background:#171b22;
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-gap:30px;
-text-align:center;
-}
-.stat h2{
-font-size:60px;
-color:#d9a76a;
-}
-.team{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
-gap:25px;
-}
-.member{
-background:#171b22;
-border-radius:20px;
-overflow:hidden;
-text-align:center;
-position:relative;
-}
-.admin-item-actions{
-position:absolute;
-top:15px;
-right:15px;
-display:none;
-gap:8px;
-z-index:10;
-}
-.admin-item-actions.visible{
-display:flex;
-}
-.image-upload-row{
-display:flex;
-align-items:center;
-gap:8px;
-}
-.image-upload-row input[type="text"],
-.image-upload-row input[type="url"]{
-flex:1;
-}
-.upload-btn-label{
-padding:16px 18px;
-background:#222;
-border-radius:10px;
-cursor:pointer;
-font-size:13px;
-font-weight:600;
-color:#d9a76a;
-white-space:nowrap;
-border:1px solid #333;
-transition:background 0.3s;
-}
-.upload-btn-label:hover{
-background:#2a2a2a;
-}
-.image-preview{
-display:none;
-width:80px;
-height:80px;
-object-fit:cover;
-border-radius:10px;
-border:1px solid #333;
-}
-.member img{
-width:100%;
-height:350px;
-object-fit:cover;
-}
-.member h3{
-margin-top:20px;
-}
-.member p{
-padding-bottom:20px;
-color:#bdbdbd;
-}
-.testimonials{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(350px,1fr));
-gap:25px;
-}
-.testimonial{
-background:#171b22;
-padding:35px;
-border-radius:20px;
-}
-.testimonial p{
-line-height:1.8;
-color:#d0d0d0;
-}
-.testimonial h4{
-margin-top:20px;
-color:#d9a76a;
-}
-.process{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-gap:25px;
-}
-.step{
-background:#171b22;
-padding:30px;
-border-radius:20px;
-text-align:center;
-}
-.step span{
-font-size:50px;
-font-weight:800;
-color:#d9a76a;
-}
-.contact-box{
-background:#171b22;
-padding:50px;
-border-radius:25px;
-max-width:1000px;
-margin:auto;
-}
-form{
-display:grid;
-gap:15px;
-}
-input,textarea,select{
-padding:16px;
-background:#0f1115;
-border:1px solid #222;
-color:white;
-border-radius:10px;
-outline:none;
-transition:border-color 0.3s;
-}
-input:focus,textarea:focus,select:focus{
-border-color:#d9a76a;
-}
-button{
-padding:16px;
-border:none;
-background:#d9a76a;
-color:white;
-font-weight:700;
-border-radius:10px;
-cursor:pointer;
-transition:background 0.3s;
-}
-button:hover{
-background:#c49255;
-}
-.newsletter{
-background:#d9a76a;
-text-align:center;
-padding:80px 8%;
-}
-.newsletter h2{
-font-size:42px;
-margin-bottom:20px;
-}
-.newsletter form{
-max-width:700px;
-margin:auto;
-display:flex;
-gap:10px;
-}
-.newsletter input{
-flex:1;
-background:white;
-color:black;
-}
-footer{
-background:#090b0f;
-padding:60px 8%;
-}
-.footer-grid{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
-gap:40px;
-}
-footer p,footer a{
-color:#bdbdbd;
-text-decoration:none;
-line-height:2;
-}
-.social{
-margin-top:20px;
-display:flex;
-gap:15px;
-}
-.social a{
-font-size:22px;
-color:#d9a76a;
-}
-.copy{
-text-align:center;
-padding-top:40px;
-margin-top:40px;
-border-top:1px solid #222;
-}
-.top-btn{
-position:fixed;
-right:20px;
-bottom:20px;
-width:50px;
-height:50px;
-border-radius:50%;
-background:#d9a76a;
-display:flex;
-justify-content:center;
-align-items:center;
-text-decoration:none;
-color:white;
-font-size:20px;
-}
-#admin-auth-overlay{
-display:none;
-position:fixed;
-top:0;left:0;width:100%;height:100%;
-background:rgba(15,17,21,0.95);
-z-index:2000;
-justify-content:center;
-align-items:center;
-backdrop-filter:blur(10px);
-padding:20px;
-}
-.auth-container{
-background:#171b22;
-padding:40px;
-border-radius:20px;
-width:100%;
-max-width:420px;
-border:1px solid #d9a76a;
-box-shadow:0 15px 30px rgba(0,0,0,0.5);
-}
-#admin{
-background:#171b22;
-margin:150px 8% 60px;
-padding:40px;
-border-radius:25px;
-border:2px dashed #d9a76a;
-}
-.dashboard-head{
-display:flex;
-justify-content:space-between;
-align-items:center;
-margin-bottom:25px;
-border-bottom:1px solid #222;
-padding-bottom:15px;
-}
-.admin-badge{
-background:rgba(217,167,106,0.15);
-color:#d9a76a;
-padding:6px 15px;
-border-radius:30px;
-font-size:13px;
-font-weight:600;
-cursor:pointer;
-display:none;
-border:1px solid #d9a76a;
-}
-#details-modal{
-display:none;
-position:fixed;
-top:0;left:0;width:100%;height:100%;
-background:rgba(0,0,0,0.85);
-z-index:3000;
-justify-content:center;
-align-items:center;
-backdrop-filter:blur(8px);
-padding:20px;
-}
-.modal-content{
-background:#171b22;
-max-width:800px;
-width:100%;
-border-radius:20px;
-overflow:hidden;
-border:1px solid #d9a76a;
-position:relative;
-display:grid;
-grid-template-columns:1fr 1fr;
-}
-.modal-img{
-width:100%;
-height:100%;
-min-height:400px;
-object-fit:cover;
-}
-.modal-body{
-padding:40px;
-display:flex;
-flex-direction:column;
-justify-content:center;
-}
-.modal-close{
-position:absolute;
-top:20px;
-right:20px;
-font-size:24px;
-color:#fff;
-cursor:pointer;
-background:none;
-border:none;
-}
-.admin-tabs{
-display:flex;
-gap:10px;
-margin-bottom:20px;
-border-bottom:1px solid #222;
-padding-bottom:15px;
-}
-.tab-btn{
-background:none;
-border:1px solid #333;
-color:#bdbdbd;
-padding:10px 20px;
-border-radius:8px;
-cursor:pointer;
-font-weight:600;
-transition:all 0.3s;
-}
-.tab-btn.active{
-background:#d9a76a;
-color:white;
-border-color:#d9a76a;
-}
-.consultations-table-wrapper{
-overflow-x:auto;
-margin-top:15px;
-}
-.consultations-table{
-width:100%;
-border-collapse:collapse;
-text-align:left;
-font-size:14px;
-}
-.consultations-table th, .consultations-table td{
-padding:14px 16px;
-border-bottom:1px solid #222;
-}
-.consultations-table th{
-background:#0f1115;
-color:#d9a76a;
-font-weight:600;
-}
-.consultations-table tr:hover td{
-background:rgba(255,255,255,0.02);
-}
-.consultations-empty{
-text-align:center;
-padding:40px;
-color:#777;
-font-style:italic;
-}
-@media(max-width:768px){
-.modal-content{
-grid-template-columns:1fr;
-}
-.modal-img{
-min-height:250px;
-height:250px;
-}
-.modal-body{
-padding:25px;
-}
-}
-@media(max-width:900px){
-.hero h1{
-font-size:48px;
-}
-.about{
-grid-template-columns:1fr;
-}
-nav ul{
-display:none;
-}
-.newsletter form{
-flex-direction:column;
-}
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArchStudio — Real Plans & Advanced Dashboard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            blueprint: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              300: '#7dd3fc',
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Chart.js for Advanced Dashboard Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts for requested web typefaces -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lato:wght@300;400;700&family=Merriweather:wght@300;400;700&family=Montserrat:wght@400;500;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Serif:wght@400;700&family=Nunito:wght@400;600;700&family=Open+Sans:wght@400;600;700&family=Playfair+Display:wght@400;600;700&family=Poppins:wght@400;500;600;700&family=Quicksand:wght@400;600;700&family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-
-<nav>
-<div class="logo">ARCHTECURE HUB</div>
-<ul>
-<li><a href="#home" data-page="home" onclick="return navClick(event,'home')">Home</a></li>
-<li><a href="#about" data-page="about" onclick="return navClick(event,'about')">About</a></li>
-<li><a href="#services" data-page="services" onclick="return navClick(event,'services')">Services</a></li>
-<li><a href="#projects" data-page="projects" onclick="return navClick(event,'projects')">Projects</a></li>
-<li><a href="#gallery" data-page="gallery" onclick="return navClick(event,'gallery')">Gallery</a></li>
-<li><a href="#team" data-page="team" onclick="return navClick(event,'team')">Team</a></li>
-<li><a href="#contact" data-page="contact" onclick="return navClick(event,'contact')">Contact</a></li>
-<li><a href="#admin" id="nav-badge" data-page="admin" class="admin-badge" onclick="return navClick(event,'admin')">Admin Mode</a></li>
-</ul>
-</nav>
-
-<header id="home" class="page active">
-<div class="hero">
-<div class="hero-content">
-<h1>Designing Spaces That Inspire Future Generations</h1>
-<p>Archtecure Hub delivers innovative architecture, interior design, urban planning, and sustainable construction solutions for residential, commercial, and corporate developments worldwide.</p>
-<a href="#projects" class="btn" onclick="return navClick(event,'projects')">Explore Projects</a>
-<a href="#contact" class="btn btn-outline" onclick="return navClick(event,'contact')">Book Consultation</a>
-</div>
-</div>
-</header>
-
-<div id="admin-auth-overlay">
-<div class="auth-container">
-<h3 style="margin-bottom:25px;color:#d9a76a;text-align:center;font-size:24px;">Security Verification</h3>
-<form id="auth-form">
-<input type="email" id="auth-user" placeholder="Email Address" required>
-<input type="password" id="auth-pass" placeholder="Password" required>
-<button type="submit" style="margin-top:10px;">Verify Identity</button>
-<button type="button" style="background:#222;margin-top:5px;" onclick="hideAuthModal()">Cancel</button>
-</form>
-</div>
-</div>
-
-<div id="details-modal" onclick="closeDetailsModal(event)">
-<div class="modal-content" onclick="event.stopPropagation()">
-<button class="modal-close" onclick="closeDetailsModal(event)">&times;</button>
-<img src="" id="modal-project-img" class="modal-img">
-<div class="modal-body">
-<h2 id="modal-project-title" style="color:#d9a76a;margin-bottom:15px;font-size:32px;"></h2>
-<p id="modal-project-desc" style="color:#cfcfcf;line-height:1.8;font-size:16px;"></p>
-</div>
-</div>
-</div>
-
-<section id="about" class="page">
-<div class="page-banner" style="padding-top:0;padding-bottom:40px;">
-<h1>About Us</h1>
-<p>Get to know Archtecure Hub, our track record, and how we bring every project to life.</p>
-</div>
-<div class="about">
-<img src="https://images.unsplash.com/photo-1518005020951-eccb494ad742?auto=format&fit=crop&w=1200&q=80">
-<div>
-<h2>About Archtecure Hub</h2>
-<p>Archtecure Hub is a modern architecture and design company dedicated to creating iconic structures and transformative spaces. We combine creativity, technology, and sustainability to deliver projects that exceed expectations while maintaining timeless beauty and functionality.</p>
-</div>
-</div>
-
-<div class="stats" style="margin-top:80px;border-radius:20px;">
-<div class="stat"><h2>350+</h2><p>Projects Delivered</p></div>
-<div class="stat"><h2>20+</h2><p>Years Experience</p></div>
-<div class="stat"><h2>150+</h2><p>Global Clients</p></div>
-<div class="stat"><h2>40+</h2><p>Awards Won</p></div>
-</div>
-
-<h2 class="section-title" style="margin-top:80px;">Our Design Process</h2>
-<div class="process">
-<div class="step"><span>01</span><h3>Consultation</h3></div>
-<div class="step"><span>02</span><h3>Planning</h3></div>
-<div class="step"><span>03</span><h3>Design</h3></div>
-<div class="step"><span>04</span><h3>Construction</h3></div>
-</div>
-</section>
-
-<section id="services" class="page">
-<h2 class="section-title">Our Services</h2>
-<p class="section-sub">Comprehensive architectural and design solutions tailored for modern living and business environments.</p>
-
-<div class="services" id="services-view-port"></div>
-</section>
-
-<section id="projects" class="page">
-<h2 class="section-title">Featured Projects</h2>
-<p class="section-sub">A curated gallery of architectural masterworks and spaces created globally.</p>
-
-<div class="projects" id="projects-view-port"></div>
-</section>
-
-<section id="gallery" class="page">
-<h2 class="section-title">Gallery</h2>
-<p class="section-sub">A visual showcase of finished spaces, details, and design moments from across our portfolio.</p>
-<div class="gallery" id="gallery-view-port"></div>
-</section>
-
-<section id="team" class="page">
-<h2 class="section-title">Leadership Team</h2>
-
-<div class="team" id="team-view-port"></div>
-
-<h2 class="section-title" style="margin-top:80px;">Client Testimonials</h2>
-<div class="testimonials">
-<div class="testimonial">
-<p>Archtecure Hub transformed our vision into a landmark development that exceeded expectations.</p>
-<h4>James Anderson</h4>
-</div>
-
-<div class="testimonial">
-<p>Professional, innovative and highly reliable throughout the entire project lifecycle.</p>
-<h4>Sarah Johnson</h4>
-</div>
-</div>
-</section>
-
-<section id="contact" class="page">
-<h2 class="section-title">Book a Consultation</h2>
-
-<div class="contact-box">
-<form id="consultation-booking-form" onsubmit="captureConsultationForm(event)">
-<input type="text" id="c-name" placeholder="Full Name" required>
-<input type="email" id="c-email" placeholder="Email Address" required>
-<input type="tel" id="c-phone" placeholder="Phone Number" required>
-<select id="c-scope" required>
-<option value="" disabled selected hidden>Select Project Scope</option>
-<option>Residential Project</option>
-<option>Commercial Project</option>
-<option>Interior Design</option>
-<option>Urban Planning</option>
-</select>
-<textarea id="c-details" rows="6" placeholder="Project Details" required></textarea>
-<button type="submit">Schedule Meeting</button>
-</form>
-</div>
-
-<div class="newsletter" style="border-radius:20px;margin-top:60px;">
-<h2>Join Our Newsletter</h2>
-<form onsubmit="event.preventDefault(); alert('Subscription recorded.'); this.reset();">
-<input type="email" placeholder="Enter your email" required>
-<button type="submit">Subscribe</button>
-</form>
-</div>
-</section>
-
-<section id="admin" class="page">
-<div class="dashboard-head">
-<h3 style="color:#d9a76a;font-size:22px;">Administrative Workspace</h3>
-<button type="button" style="background:#222;padding:10px 20px;width:auto;" onclick="confirmLogout()"><i class="fas fa-right-from-bracket"></i> Logout</button>
-</div>
-
-<div class="admin-tabs" style="flex-wrap:wrap;">
-<button class="tab-btn active" id="tab-projects-btn" onclick="switchAdminTab('projects')"><i class="fas fa-images"></i> Manage Projects</button>
-<button class="tab-btn" id="tab-services-btn" onclick="switchAdminTab('services')"><i class="fas fa-building"></i> Manage Services</button>
-<button class="tab-btn" id="tab-gallery-btn" onclick="switchAdminTab('gallery')"><i class="fas fa-photo-video"></i> Manage Gallery</button>
-<button class="tab-btn" id="tab-team-btn" onclick="switchAdminTab('team')"><i class="fas fa-users"></i> Manage Team</button>
-<button class="tab-btn" id="tab-consultations-btn" onclick="switchAdminTab('consultations')"><i class="fas fa-envelope-open-text"></i> Consultations Logs (<span id="consult-count">0</span>)</button>
-</div>
-
-<div id="admin-projects-section">
-<h4 style="color:#d9a76a;font-size:18px;margin-bottom:15px;" id="dashboard-title">Add New Project</h4>
-<form id="dashboard-form">
-<input type="hidden" id="edit-target-id">
-<input type="text" id="form-title" placeholder="Project Name" required>
-<div class="image-upload-row">
-<input type="text" id="form-image" placeholder="Image URL, or upload from your device" required>
-<label class="upload-btn-label" for="form-image-file"><i class="fas fa-upload"></i> Upload</label>
-<input type="file" id="form-image-file" accept="image/*" style="display:none;">
-</div>
-<img id="form-image-preview" class="image-preview" alt="Preview">
-<textarea id="form-desc" placeholder="Project Details / Description" rows="4" required></textarea>
-<div style="display:flex;gap:10px;">
-<button type="submit" style="flex:1;" id="form-submit-btn">Save Project</button>
-<button type="button" id="form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetDashboardForm()">Cancel Edit</button>
-</div>
-</form>
-<div class="admin-list" id="admin-projects-list" style="margin-top:30px;"></div>
-</div>
-
-<div id="admin-services-section" style="display:none;">
-<h4 style="color:#d9a76a;font-size:18px;margin-bottom:15px;" id="service-dashboard-title">Add New Service</h4>
-<form id="service-dashboard-form">
-<input type="hidden" id="service-edit-target-id">
-<input type="text" id="service-form-title" placeholder="Service Name" required>
-<input type="text" id="service-form-icon" placeholder="Font Awesome Icon Class (e.g. fas fa-building)" required>
-<input type="text" id="service-form-short" placeholder="Short Description (shown on card)" required>
-<textarea id="service-form-full" placeholder="Full Description (shown in details popup)" rows="4" required></textarea>
-<div style="display:flex;gap:10px;">
-<button type="submit" style="flex:1;" id="service-form-submit-btn">Save Service</button>
-<button type="button" id="service-form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetServiceForm()">Cancel Edit</button>
-</div>
-</form>
-<div class="admin-list" id="admin-services-list" style="margin-top:30px;"></div>
-</div>
-
-<div id="admin-gallery-section" style="display:none;">
-<h4 style="color:#d9a76a;font-size:18px;margin-bottom:15px;" id="gallery-dashboard-title">Add New Gallery Image</h4>
-<form id="gallery-dashboard-form">
-<input type="hidden" id="gallery-edit-target-id">
-<input type="text" id="gallery-form-title" placeholder="Image Title / Caption" required>
-<div class="image-upload-row">
-<input type="text" id="gallery-form-image" placeholder="Image URL, or upload from your device" required>
-<label class="upload-btn-label" for="gallery-form-image-file"><i class="fas fa-upload"></i> Upload</label>
-<input type="file" id="gallery-form-image-file" accept="image/*" style="display:none;">
-</div>
-<img id="gallery-form-image-preview" class="image-preview" alt="Preview">
-<div style="display:flex;gap:10px;">
-<button type="submit" style="flex:1;" id="gallery-form-submit-btn">Save Image</button>
-<button type="button" id="gallery-form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetGalleryForm()">Cancel Edit</button>
-</div>
-</form>
-<div class="admin-list" id="admin-gallery-list" style="margin-top:30px;"></div>
-</div>
-
-<div id="admin-team-section" style="display:none;">
-<h4 style="color:#d9a76a;font-size:18px;margin-bottom:15px;" id="team-dashboard-title">Add New Team Member</h4>
-<form id="team-dashboard-form">
-<input type="hidden" id="team-edit-target-id">
-<input type="text" id="team-form-name" placeholder="Full Name" required>
-<input type="text" id="team-form-role" placeholder="Role / Title" required>
-<div class="image-upload-row">
-<input type="text" id="team-form-image" placeholder="Photo URL, or upload from your device" required>
-<label class="upload-btn-label" for="team-form-image-file"><i class="fas fa-upload"></i> Upload</label>
-<input type="file" id="team-form-image-file" accept="image/*" style="display:none;">
-</div>
-<img id="team-form-image-preview" class="image-preview" alt="Preview">
-<div style="display:flex;gap:10px;">
-<button type="submit" style="flex:1;" id="team-form-submit-btn">Save Member</button>
-<button type="button" id="team-form-cancel-btn" style="background:#222;display:none;padding:16px;border-radius:10px;font-weight:700;" onclick="resetTeamForm()">Cancel Edit</button>
-</div>
-</form>
-<div class="admin-list" id="admin-team-list" style="margin-top:30px;"></div>
-</div>
-
-<div id="admin-consultations-section" style="display:none;">
-<h4 style="color:#d9a76a;font-size:18px;margin-bottom:10px;">Client Consultation Enquiries</h4>
-<p style="color:#bdbdbd;font-size:13px;margin-bottom:20px;">Review form submissions received from prospective clients.</p>
-<div class="consultations-table-wrapper">
-<table class="consultations-table">
-<thead>
-<tr>
-<th>Date & Time</th>
-<th>Client Details</th>
-<th>Scope</th>
-<th>Project Requirements Context</th>
-<th>Actions</th>
-</tr>
-</thead>
-<tbody id="consultations-table-body"></tbody>
-</table>
-</div>
-</div>
-</section>
-
-<footer>
-<div class="footer-grid">
-<div>
-<h3>ARCHTECURE HUB</h3>
-<p>Innovative architecture and design solutions for modern living.</p>
-</div>
-
-<div>
-<h3>Quick Links</h3>
-<p><a href="#about" onclick="return navClick(event,'about')">About</a></p><p><a href="#services" onclick="return navClick(event,'services')">Services</a></p><p><a href="#projects" onclick="return navClick(event,'projects')">Projects</a></p><p><a href="#gallery" onclick="return navClick(event,'gallery')">Gallery</a></p>
-</div>
-
-<div>
-<h3>Contact</h3>
-<p>info@archtecurehub.com</p><p>+254 700 000 000</p><p>Nairobi, Kenya</p>
-</div>
-
-<div>
-<h3>Follow Us</h3>
-<div class="social">
-<a href="#"><i class="fab fa-facebook"></i></a><a href="#"><i class="fab fa-instagram"></i></a><a href="#"><i class="fab fa-linkedin"></i></a><a href="#"><i class="fab fa-x-twitter"></i></a>
-</div>
-</div>
-</div>
-
-<div class="copy">
-© 2026 Archtecure Hub. All Rights Reserved.
-</div>
-</footer>
-
-<a href="#" class="top-btn">
-<i class="fas fa-arrow-up"></i>
-</a>
-
-<script>
-const fallbackDataset = [
-{ id: 1001, title: "Corporate Business Tower", image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80", desc: "A modern corporate building offering sustainable multi-story offices, high-tech engineering structures, and an iconic glass facade towering over the metropolitan landscape." },
-{ id: 1002, title: "Luxury Residential Villa", image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80", desc: "Crafted around open-plan layouts, premium organic stone fixtures, smart integration, and panoramic glass framing designed to fuse indoor space with natural landscapes seamlessly." },
-{ id: 1003, title: "Skyline Apartments", image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?auto=format&fit=crop&w=1200&q=80", desc: "High-density residential urban living upgraded with solar capture facilities, localized community green zones, and robust contemporary structural planning." },
-{ id: 1004, title: "Nordic Eco-Lodge", image: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=1200&q=80", desc: "A sustainable timber escape focused on minimizing ecological footprints while optimizing interior warmth and cross-ventilation principles." },
-{ id: 1005, title: "Metropolitan Library", image: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1200&q=80", desc: "An expansive civic institution utilizing sweeping concrete forms, complex structural geometry, and extensive reading halls bathed in diffuse daylight grids." },
-{ id: 1006, title: "Minimalist Waterfront Pavilion", image: "https://images.unsplash.com/photo-1549556259-3464d6fed0e2?auto=format&fit=crop&w=1200&q=80", desc: "A low-profile concrete pavilion interacting perfectly with coastal environments, utilizing stark horizontal slabs and massive glass panels." },
-{ id: 1007, title: "Futuristic Museum of Science", image: "https://images.unsplash.com/photo-1558588942-930faae5a389?auto=format&fit=crop&w=1200&q=80", desc: "An architectural wonder displaying complex fluid curves, polished metallic panels, and immersive exhibitions lit by intelligent energy-efficient arrays." },
-{ id: 1008, title: "Desert Oasis Resort", image: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80", desc: "A premium luxury getaway built using thermal clay variants and naturally cooling architectural layouts, featuring hidden interior courtyard pools." },
-{ id: 1009, title: "Biophilic Innovation Center", image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80", desc: "A modern co-working corporate workspace featuring fully integrated vertical indoor living walls, high-clearance glass glasshouses, and purified oxygen loops." }
-];
-
-
-const fallbackGallery = [
-{ id: 2001, title: "Grand Entrance Hall", image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2002, title: "Minimalist Living Space", image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2003, title: "Modern Kitchen Detail", image: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2004, title: "Rooftop Lounge", image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2005, title: "Glass Facade Close-up", image: "https://images.unsplash.com/photo-1493397212122-2b85dda8106b?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2006, title: "Courtyard Garden", image: "https://images.unsplash.com/photo-1416331108676-a22ccb276e35?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2007, title: "Staircase Architecture", image: "https://images.unsplash.com/photo-1521783988139-89397d761dce?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2008, title: "Evening Skyline View", image: "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=1200&q=80" },
-{ id: 2009, title: "Cozy Reading Nook", image: "https://images.unsplash.com/photo-1523755231516-e43fd2e8dca5?auto=format&fit=crop&w=1200&q=80" }
-];
-
-const fallbackServices = [
-{ id: 3001, icon: "fas fa-building", title: "Architecture Design", shortDesc: "Innovative architectural planning and development.", fullDesc: "Innovative architectural planning and development. Our comprehensive process blends state-of-the-art structural geometry with environmentally sustainable design parameters to craft residences, dynamic workspaces, and modern community landmarks built for the future." },
-{ id: 3002, icon: "fas fa-couch", title: "Interior Design", shortDesc: "Luxury interiors crafted around your lifestyle.", fullDesc: "Luxury interiors crafted around your lifestyle. We select custom textiles, integrated premium smart automation layout concepts, and highly personalized spaces that perfectly strike a balance between high-end ergonomics and beautiful aesthetic atmospheres." },
-{ id: 3003, icon: "fas fa-city", title: "Urban Planning", shortDesc: "Smart city and community development projects.", fullDesc: "Smart city and community development projects. Our solutions introduce multi-modal transport frameworks, dense utility accessibility corridors, sustainable zoning models, and strategic ecological mitigation systems for growing metropolitan grids." },
-{ id: 3004, icon: "fas fa-tree", title: "Landscape Design", shortDesc: "Sustainable outdoor environments and green spaces.", fullDesc: "Sustainable outdoor environments and green spaces. We plan immersive low-impact botanical integration networks, native microclimate flora support designs, natural surface drainage lines, and scenic open-air pavilions tailored around geographical land profiles." },
-{ id: 3005, icon: "fas fa-ruler-combined", title: "3D Visualization", shortDesc: "Photorealistic renders and virtual walkthroughs.", fullDesc: "Photorealistic renders and virtual walkthroughs. Utilizing premium global illuminating pipelines and exact physical material calculations, we allow spatial planners to step directly inside custom-modeled architectural visions before building groundworks." },
-{ id: 3006, icon: "fas fa-hammer", title: "Construction Consulting", shortDesc: "Professional project supervision and execution.", fullDesc: "Professional project supervision and execution. Our team guides active supply workflows, material verification tests, engineering compliance audits, cost control models, and safe timelines from foundational layout to structural completion." }
-];
-
-const fallbackTeam = [
-{ id: 4001, name: "David Carter", role: "Chief Architect", image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=1000&q=80" },
-{ id: 4002, name: "Sophia Williams", role: "Interior Design Director", image: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=1000&q=80" },
-{ id: 4003, name: "Michael Brown", role: "Urban Planning Lead", image: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1000&q=80" }
-];
-
-const fallbackConsultations = [
-{ id: 1, date: "2026-07-15 14:22", name: "Alice Green", email: "alice@example.com", phone: "+254 711 222 333", scope: "Residential Project", details: "Looking to build a sustainable multi-story cottage near Nakuru. Interested in low eco footprint materials." },
-{ id: 2, date: "2026-07-17 09:05", name: "Robert K.", email: "robert@apexholdings.co.ke", phone: "+254 733 444 555", scope: "Commercial Project", details: "Need a comprehensive layout restructuring and interior design blueprint proposal for an office complex floor." }
-];
-
-if(!localStorage.getItem('arch_hub_payload')){
-localStorage.setItem('arch_hub_payload', JSON.stringify(fallbackDataset));
-}
-if(!localStorage.getItem('arch_hub_gallery')){
-localStorage.setItem('arch_hub_gallery', JSON.stringify(fallbackGallery));
-}
-if(!localStorage.getItem('arch_hub_services')){
-localStorage.setItem('arch_hub_services', JSON.stringify(fallbackServices));
-}
-if(!localStorage.getItem('arch_hub_team')){
-localStorage.setItem('arch_hub_team', JSON.stringify(fallbackTeam));
-}
-if(!localStorage.getItem('arch_hub_consultations')){
-localStorage.setItem('arch_hub_consultations', JSON.stringify(fallbackConsultations));
-}
-
-let sessionState = sessionStorage.getItem('arch_admin_token') === 'verified';
-
-window.addEventListener('keydown', function(event){
-if(event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'l'){
-event.preventDefault();
-document.getElementById('admin-auth-overlay').style.display = 'flex';
-document.getElementById('auth-user').focus();
-}
-});
-
-function hideAuthModal(){
-document.getElementById('admin-auth-overlay').style.display = 'none';
-document.getElementById('auth-form').reset();
-}
-
-document.getElementById('auth-form').addEventListener('submit', function(event){
-event.preventDefault();
-const user = document.getElementById('auth-user').value;
-const pass = document.getElementById('auth-pass').value;
-if(user === 'developeracaciabooks@gmail.com' && pass === 'admin123'){
-sessionStorage.setItem('arch_admin_token', 'verified');
-sessionState = true;
-hideAuthModal();
-refreshView();
-showPage('admin');
-}else{
-alert('Authorization failed.');
-}
-});
-
-function confirmLogout(){
-if(confirm('Exit Administrative Mode?')){
-sessionStorage.removeItem('arch_admin_token');
-sessionState = false;
-resetDashboardForm();
-refreshView();
-}
-}
-
-function switchAdminTab(tab){
-const tabs = ['projects','services','gallery','team','consultations'];
-tabs.forEach(t => {
-const btn = document.getElementById('tab-' + t + '-btn');
-const sec = document.getElementById('admin-' + t + '-section');
-if(t === tab){
-btn.classList.add('active');
-sec.style.display = 'block';
-}else{
-btn.classList.remove('active');
-sec.style.display = 'none';
-}
-});
-if(tab === 'consultations'){
-renderConsultations();
-}
-}
-
-function captureConsultationForm(event){
-event.preventDefault();
-const name = document.getElementById('c-name').value;
-const email = document.getElementById('c-email').value;
-const phone = document.getElementById('c-phone').value;
-const scope = document.getElementById('c-scope').value;
-const details = document.getElementById('c-details').value;
-const now = new Date();
-const timestamp = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
-const newConsultation = {
-id: Date.now(),
-date: timestamp,
-name: name,
-email: email,
-phone: phone,
-scope: scope,
-details: details
-};
-let list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
-list.unshift(newConsultation);
-localStorage.setItem('arch_hub_consultations', JSON.stringify(list));
-alert('Consultation request captured successfully.');
-document.getElementById('consultation-booking-form').reset();
-updateConsultationCounter();
-if(sessionState) {
-renderConsultations();
-}
-}
-
-function updateConsultationCounter(){
-const list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
-document.getElementById('consult-count').innerText = list.length;
-}
-
-function renderConsultations(){
-const tbody = document.getElementById('consultations-table-body');
-const list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
-tbody.innerHTML = '';
-if(list.length === 0){
-tbody.innerHTML = `<tr><td colspan="5" class="consultations-empty">No consultation enquiries found in history log.</td></tr>`;
-return;
-}
-list.forEach(item => {
-const tr = document.createElement('tr');
-tr.innerHTML = `
-<td style="white-space:nowrap;color:#d9a76a;">${item.date}</td>
-<td>
-<strong>${item.name}</strong><br>
-<span style="font-size:12px;color:#bdbdbd;"><i class="fas fa-envelope"></i> ${item.email}</span><br>
-<span style="font-size:12px;color:#bdbdbd;"><i class="fas fa-phone"></i> ${item.phone}</span>
-</td>
-<td><span style="background:rgba(217,167,106,0.1);color:#d9a76a;padding:4px 8px;border-radius:4px;font-size:12px;font-weight:600;">${item.scope}</span></td>
-<td style="color:#cfcfcf;line-height:1.5;max-width:350px;word-wrap:break-word;">${item.details}</td>
-<td>
-<button class="proj-btn delete-btn" onclick="deleteConsultation(${item.id})"><i class="fas fa-trash"></i> Remove</button>
-</td>
-`;
-tbody.appendChild(tr);
-});
-}
-
-function deleteConsultation(id){
-if(confirm('Permanently purge this consultation log reference?')){
-let list = JSON.parse(localStorage.getItem('arch_hub_consultations')) || [];
-list = list.filter(item => item.id !== id);
-localStorage.setItem('arch_hub_consultations', JSON.stringify(list));
-updateConsultationCounter();
-renderConsultations();
-}
-}
-
-function renderGallery(){
-const gport = document.getElementById('gallery-view-port');
-if(!gport) return;
-const list = JSON.parse(localStorage.getItem('arch_hub_gallery')) || [];
-gport.innerHTML = '';
-list.forEach(item => {
-const el = document.createElement('div');
-el.className = 'gallery-item';
-el.setAttribute('onclick', `openServiceDetails('${item.title.replace(/'/g,"\\'")}', '', '${item.image}')`);
-el.innerHTML = `
-<img src="${item.image}">
-<div class="overlay">
-<h3>${item.title}</h3>
-</div>
-<div class="admin-item-actions ${sessionState ? 'visible' : ''}">
-<button class="proj-btn edit-btn" onclick="event.stopPropagation(); triggerGalleryEdit(${item.id})">Edit</button>
-<button class="proj-btn delete-btn" onclick="event.stopPropagation(); triggerGalleryDelete(${item.id})">Delete</button>
-</div>
-`;
-gport.appendChild(el);
-});
-}
-
-function renderServices(){
-const sport = document.getElementById('services-view-port');
-if(!sport) return;
-const list = JSON.parse(localStorage.getItem('arch_hub_services')) || [];
-sport.innerHTML = '';
-list.forEach(item => {
-const el = document.createElement('div');
-el.className = 'card';
-el.setAttribute('onclick', `openServiceDetails('${item.title.replace(/'/g,"\\'")}', '${item.fullDesc.replace(/'/g,"\\'")}')`);
-el.innerHTML = `
-<div class="admin-item-actions ${sessionState ? 'visible' : ''}">
-<button class="proj-btn edit-btn" onclick="event.stopPropagation(); triggerServiceEdit(${item.id})">Edit</button>
-<button class="proj-btn delete-btn" onclick="event.stopPropagation(); triggerServiceDelete(${item.id})">Delete</button>
-</div>
-<i class="${item.icon}"></i>
-<h3>${item.title}</h3>
-<p>${item.shortDesc}</p>
-`;
-sport.appendChild(el);
-});
-}
-
-function renderTeam(){
-const tport = document.getElementById('team-view-port');
-if(!tport) return;
-const list = JSON.parse(localStorage.getItem('arch_hub_team')) || [];
-tport.innerHTML = '';
-list.forEach(item => {
-const el = document.createElement('div');
-el.className = 'member';
-el.innerHTML = `
-<div class="admin-item-actions ${sessionState ? 'visible' : ''}">
-<button class="proj-btn edit-btn" onclick="triggerTeamEdit(${item.id})">Edit</button>
-<button class="proj-btn delete-btn" onclick="triggerTeamDelete(${item.id})">Delete</button>
-</div>
-<img src="${item.image}">
-<h3>${item.name}</h3>
-<p>${item.role}</p>
-`;
-tport.appendChild(el);
-});
-}
-
-function refreshView(){
-const port = document.getElementById('projects-view-port');
-const badge = document.getElementById('nav-badge');
-const data = JSON.parse(localStorage.getItem('arch_hub_payload'));
-port.innerHTML = '';
-data.forEach(item => {
-const el = document.createElement('div');
-el.className = 'project';
-el.setAttribute('onclick', `openDetailsModal(${item.id})`);
-el.innerHTML = `
-<img src="${item.image}">
-<div class="overlay">
-<h3>${item.title}</h3>
-<div class="proj-actions" style="display: ${sessionState ? 'flex' : 'none'};">
-<button class="proj-btn edit-btn" onclick="event.stopPropagation(); triggerEdit(${item.id})">Edit</button>
-<button class="proj-btn delete-btn" onclick="event.stopPropagation(); triggerDelete(${item.id})">Delete</button>
-</div>
-</div>
-`;
-port.appendChild(el);
-});
-renderGallery();
-renderServices();
-renderTeam();
-updateConsultationCounter();
-badge.style.display = sessionState ? 'inline-block' : 'none';
-if(sessionState){
-renderConsultations();
-renderAdminLists();
-}else if(document.getElementById('admin').classList.contains('active')){
-showPage('home');
-}
-}
-
-function renderAdminLists(){
-const projects = JSON.parse(localStorage.getItem('arch_hub_payload')) || [];
-const services = JSON.parse(localStorage.getItem('arch_hub_services')) || [];
-const gallery = JSON.parse(localStorage.getItem('arch_hub_gallery')) || [];
-const team = JSON.parse(localStorage.getItem('arch_hub_team')) || [];
-
-const buildRow = (imgSrc, title, subtitle, editFn, deleteFn) => `
-<div style="display:flex;align-items:center;gap:15px;background:#0f1115;padding:12px 15px;border-radius:12px;margin-bottom:10px;">
-<img src="${imgSrc}" style="width:55px;height:55px;object-fit:cover;border-radius:8px;flex-shrink:0;">
-<div style="flex:1;min-width:0;">
-<div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
-${subtitle ? `<div style="font-size:12px;color:#bdbdbd;">${subtitle}</div>` : ''}
-</div>
-<div style="display:flex;gap:8px;flex-shrink:0;">
-<button class="proj-btn edit-btn" onclick="${editFn}">Edit</button>
-<button class="proj-btn delete-btn" onclick="${deleteFn}">Delete</button>
-</div>
-</div>
-`;
-
-document.getElementById('admin-projects-list').innerHTML = projects.length
-? projects.map(p => buildRow(p.image, p.title, '', `triggerEdit(${p.id})`, `triggerDelete(${p.id})`)).join('')
-: '<p style="color:#777;font-style:italic;">No projects yet.</p>';
-
-document.getElementById('admin-services-list').innerHTML = services.length
-? services.map(s => buildRow('', s.title, s.shortDesc, `triggerServiceEdit(${s.id})`, `triggerServiceDelete(${s.id})`).replace('<img src="" style="width:55px;height:55px;object-fit:cover;border-radius:8px;flex-shrink:0;">', `<div style="width:55px;height:55px;border-radius:8px;flex-shrink:0;background:#171b22;display:flex;align-items:center;justify-content:center;"><i class="${s.icon}" style="color:#d9a76a;font-size:22px;"></i></div>`)).join('')
-: '<p style="color:#777;font-style:italic;">No services yet.</p>';
-
-document.getElementById('admin-gallery-list').innerHTML = gallery.length
-? gallery.map(g => buildRow(g.image, g.title, '', `triggerGalleryEdit(${g.id})`, `triggerGalleryDelete(${g.id})`)).join('')
-: '<p style="color:#777;font-style:italic;">No gallery images yet.</p>';
-
-document.getElementById('admin-team-list').innerHTML = team.length
-? team.map(t => buildRow(t.image, t.name, t.role, `triggerTeamEdit(${t.id})`, `triggerTeamDelete(${t.id})`)).join('')
-: '<p style="color:#777;font-style:italic;">No team members yet.</p>';
-}
-
-document.getElementById('dashboard-form').addEventListener('submit', function(event){
-event.preventDefault();
-if(!sessionState) return;
-const idField = document.getElementById('edit-target-id').value;
-const titleField = document.getElementById('form-title').value;
-const imageField = document.getElementById('form-image').value;
-const descField = document.getElementById('form-desc').value;
-let currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
-if(idField){
-currentData = currentData.map(item => {
-if(item.id === parseInt(idField)){
-return { ...item, title: titleField, image: imageField, desc: descField };
-}
-return item;
-});
-}else{
-const newRecord = {
-id: Date.now(),
-title: titleField,
-image: imageField,
-desc: descField
-};
-currentData.push(newRecord);
-}
-localStorage.setItem('arch_hub_payload', JSON.stringify(currentData));
-resetDashboardForm();
-refreshView();
-});
-
-function triggerEdit(id){
-if(!sessionState) return;
-switchAdminTab('projects');
-const currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
-const match = currentData.find(item => item.id === id);
-if(match){
-document.getElementById('edit-target-id').value = match.id;
-document.getElementById('form-title').value = match.title;
-document.getElementById('form-image').value = match.image;
-document.getElementById('form-desc').value = match.desc || '';
-document.getElementById('dashboard-title').innerText = 'Modify Project Data';
-document.getElementById('form-submit-btn').innerText = 'Update Changes';
-document.getElementById('form-cancel-btn').style.display = 'inline-block';
-const preview = document.getElementById('form-image-preview');
-preview.src = match.image;
-preview.style.display = match.image ? 'block' : 'none';
-document.getElementById('admin').scrollIntoView();
-}
-}
-
-function resetDashboardForm(){
-document.getElementById('dashboard-form').reset();
-document.getElementById('edit-target-id').value = '';
-document.getElementById('dashboard-title').innerText = 'Add New Project';
-document.getElementById('form-submit-btn').innerText = 'Save Project';
-document.getElementById('form-cancel-btn').style.display = 'none';
-document.getElementById('form-image-preview').style.display = 'none';
-}
-
-function triggerDelete(id){
-if(!sessionState) return;
-if(confirm('Permanently purge this item from history?')){
-let currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
-currentData = currentData.filter(item => item.id !== id);
-localStorage.setItem('arch_hub_payload', JSON.stringify(currentData));
-if(document.getElementById('edit-target-id').value == id){
-resetDashboardForm();
-}
-refreshView();
-}
-}
-
-document.getElementById('service-dashboard-form').addEventListener('submit', function(event){
-event.preventDefault();
-if(!sessionState) return;
-const idField = document.getElementById('service-edit-target-id').value;
-const titleField = document.getElementById('service-form-title').value;
-const iconField = document.getElementById('service-form-icon').value;
-const shortField = document.getElementById('service-form-short').value;
-const fullField = document.getElementById('service-form-full').value;
-let currentData = JSON.parse(localStorage.getItem('arch_hub_services'));
-if(idField){
-currentData = currentData.map(item => {
-if(item.id === parseInt(idField)){
-return { ...item, title: titleField, icon: iconField, shortDesc: shortField, fullDesc: fullField };
-}
-return item;
-});
-}else{
-currentData.push({ id: Date.now(), title: titleField, icon: iconField, shortDesc: shortField, fullDesc: fullField });
-}
-localStorage.setItem('arch_hub_services', JSON.stringify(currentData));
-resetServiceForm();
-refreshView();
-});
-
-function triggerServiceEdit(id){
-if(!sessionState) return;
-switchAdminTab('services');
-const currentData = JSON.parse(localStorage.getItem('arch_hub_services'));
-const match = currentData.find(item => item.id === id);
-if(match){
-document.getElementById('service-edit-target-id').value = match.id;
-document.getElementById('service-form-title').value = match.title;
-document.getElementById('service-form-icon').value = match.icon;
-document.getElementById('service-form-short').value = match.shortDesc;
-document.getElementById('service-form-full').value = match.fullDesc || '';
-document.getElementById('service-dashboard-title').innerText = 'Modify Service Data';
-document.getElementById('service-form-submit-btn').innerText = 'Update Changes';
-document.getElementById('service-form-cancel-btn').style.display = 'inline-block';
-document.getElementById('admin').scrollIntoView();
-}
-}
-
-function resetServiceForm(){
-document.getElementById('service-dashboard-form').reset();
-document.getElementById('service-edit-target-id').value = '';
-document.getElementById('service-dashboard-title').innerText = 'Add New Service';
-document.getElementById('service-form-submit-btn').innerText = 'Save Service';
-document.getElementById('service-form-cancel-btn').style.display = 'none';
-}
-
-function triggerServiceDelete(id){
-if(!sessionState) return;
-if(confirm('Permanently purge this service from the list?')){
-let currentData = JSON.parse(localStorage.getItem('arch_hub_services'));
-currentData = currentData.filter(item => item.id !== id);
-localStorage.setItem('arch_hub_services', JSON.stringify(currentData));
-if(document.getElementById('service-edit-target-id').value == id){
-resetServiceForm();
-}
-refreshView();
-}
-}
-
-document.getElementById('gallery-dashboard-form').addEventListener('submit', function(event){
-event.preventDefault();
-if(!sessionState) return;
-const idField = document.getElementById('gallery-edit-target-id').value;
-const titleField = document.getElementById('gallery-form-title').value;
-const imageField = document.getElementById('gallery-form-image').value;
-let currentData = JSON.parse(localStorage.getItem('arch_hub_gallery'));
-if(idField){
-currentData = currentData.map(item => {
-if(item.id === parseInt(idField)){
-return { ...item, title: titleField, image: imageField };
-}
-return item;
-});
-}else{
-currentData.push({ id: Date.now(), title: titleField, image: imageField });
-}
-localStorage.setItem('arch_hub_gallery', JSON.stringify(currentData));
-resetGalleryForm();
-refreshView();
-});
-
-function triggerGalleryEdit(id){
-if(!sessionState) return;
-switchAdminTab('gallery');
-const currentData = JSON.parse(localStorage.getItem('arch_hub_gallery'));
-const match = currentData.find(item => item.id === id);
-if(match){
-document.getElementById('gallery-edit-target-id').value = match.id;
-document.getElementById('gallery-form-title').value = match.title;
-document.getElementById('gallery-form-image').value = match.image;
-document.getElementById('gallery-dashboard-title').innerText = 'Modify Gallery Image';
-document.getElementById('gallery-form-submit-btn').innerText = 'Update Changes';
-document.getElementById('gallery-form-cancel-btn').style.display = 'inline-block';
-const preview = document.getElementById('gallery-form-image-preview');
-preview.src = match.image;
-preview.style.display = match.image ? 'block' : 'none';
-document.getElementById('admin').scrollIntoView();
-}
-}
-
-function resetGalleryForm(){
-document.getElementById('gallery-dashboard-form').reset();
-document.getElementById('gallery-edit-target-id').value = '';
-document.getElementById('gallery-dashboard-title').innerText = 'Add New Gallery Image';
-document.getElementById('gallery-form-submit-btn').innerText = 'Save Image';
-document.getElementById('gallery-form-cancel-btn').style.display = 'none';
-document.getElementById('gallery-form-image-preview').style.display = 'none';
-}
-
-function triggerGalleryDelete(id){
-if(!sessionState) return;
-if(confirm('Permanently purge this image from the gallery?')){
-let currentData = JSON.parse(localStorage.getItem('arch_hub_gallery'));
-currentData = currentData.filter(item => item.id !== id);
-localStorage.setItem('arch_hub_gallery', JSON.stringify(currentData));
-if(document.getElementById('gallery-edit-target-id').value == id){
-resetGalleryForm();
-}
-refreshView();
-}
-}
-
-document.getElementById('team-dashboard-form').addEventListener('submit', function(event){
-event.preventDefault();
-if(!sessionState) return;
-const idField = document.getElementById('team-edit-target-id').value;
-const nameField = document.getElementById('team-form-name').value;
-const roleField = document.getElementById('team-form-role').value;
-const imageField = document.getElementById('team-form-image').value;
-let currentData = JSON.parse(localStorage.getItem('arch_hub_team'));
-if(idField){
-currentData = currentData.map(item => {
-if(item.id === parseInt(idField)){
-return { ...item, name: nameField, role: roleField, image: imageField };
-}
-return item;
-});
-}else{
-currentData.push({ id: Date.now(), name: nameField, role: roleField, image: imageField });
-}
-localStorage.setItem('arch_hub_team', JSON.stringify(currentData));
-resetTeamForm();
-refreshView();
-});
-
-function triggerTeamEdit(id){
-if(!sessionState) return;
-switchAdminTab('team');
-const currentData = JSON.parse(localStorage.getItem('arch_hub_team'));
-const match = currentData.find(item => item.id === id);
-if(match){
-document.getElementById('team-edit-target-id').value = match.id;
-document.getElementById('team-form-name').value = match.name;
-document.getElementById('team-form-role').value = match.role;
-document.getElementById('team-form-image').value = match.image;
-document.getElementById('team-dashboard-title').innerText = 'Modify Team Member';
-document.getElementById('team-form-submit-btn').innerText = 'Update Changes';
-document.getElementById('team-form-cancel-btn').style.display = 'inline-block';
-const preview = document.getElementById('team-form-image-preview');
-preview.src = match.image;
-preview.style.display = match.image ? 'block' : 'none';
-document.getElementById('admin').scrollIntoView();
-}
-}
-
-function resetTeamForm(){
-document.getElementById('team-dashboard-form').reset();
-document.getElementById('team-edit-target-id').value = '';
-document.getElementById('team-dashboard-title').innerText = 'Add New Team Member';
-document.getElementById('team-form-submit-btn').innerText = 'Save Member';
-document.getElementById('team-form-cancel-btn').style.display = 'none';
-document.getElementById('team-form-image-preview').style.display = 'none';
-}
-
-function triggerTeamDelete(id){
-if(!sessionState) return;
-if(confirm('Permanently remove this team member?')){
-let currentData = JSON.parse(localStorage.getItem('arch_hub_team'));
-currentData = currentData.filter(item => item.id !== id);
-localStorage.setItem('arch_hub_team', JSON.stringify(currentData));
-if(document.getElementById('team-edit-target-id').value == id){
-resetTeamForm();
-}
-refreshView();
-}
-}
-
-function openDetailsModal(id){
-const currentData = JSON.parse(localStorage.getItem('arch_hub_payload'));
-const match = currentData.find(item => item.id === id);
-if(match){
-document.getElementById('modal-project-img').src = match.image;
-document.getElementById('modal-project-title').innerText = match.title;
-document.getElementById('modal-project-desc').innerText = match.desc || 'No additional details provided for this project.';
-document.getElementById('details-modal').style.display = 'flex';
-}
-}
-
-function openServiceDetails(title, description, image){
-document.getElementById('modal-project-img').src = image || "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80";
-document.getElementById('modal-project-title').innerText = title;
-document.getElementById('modal-project-desc').innerText = description || '';
-document.getElementById('details-modal').style.display = 'flex';
-}
-
-function closeDetailsModal(event){
-document.getElementById('details-modal').style.display = 'none';
-}
-
-const validPages = ['home','about','services','projects','gallery','team','contact','admin'];
-
-function showPage(pageId){
-if(validPages.indexOf(pageId) === -1) pageId = 'home';
-if(pageId === 'admin' && !sessionState) pageId = 'home';
-document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-const target = document.getElementById(pageId);
-if(target) target.classList.add('active');
-document.querySelectorAll('nav a[data-page]').forEach(a => a.classList.remove('active-link'));
-const navLink = document.querySelector(`nav a[data-page="${pageId}"]`);
-if(navLink) navLink.classList.add('active-link');
-window.scrollTo({top:0, behavior:'auto'});
-history.replaceState(null, '', '#' + pageId);
-}
-
-function navClick(event, pageId){
-event.preventDefault();
-showPage(pageId);
-return false;
-}
-
-window.addEventListener('hashchange', function(){
-const hash = window.location.hash.replace('#','');
-if(hash) showPage(hash);
-});
-
-function setupImageUpload(fileInputId, textInputId, previewId){
-const fileInput = document.getElementById(fileInputId);
-const textInput = document.getElementById(textInputId);
-const preview = document.getElementById(previewId);
-if(!fileInput || !textInput || !preview) return;
-fileInput.addEventListener('change', function(){
-const file = this.files && this.files[0];
-if(!file) return;
-if(file.size > 4 * 1024 * 1024){
-alert('Please choose an image smaller than 4MB — large files can exceed the browser\'s storage limit.');
-fileInput.value = '';
-return;
-}
-const reader = new FileReader();
-reader.onload = function(e){
-textInput.value = e.target.result;
-preview.src = e.target.result;
-preview.style.display = 'block';
-};
-reader.readAsDataURL(file);
-});
-textInput.addEventListener('input', function(){
-if(textInput.value){
-preview.src = textInput.value;
-preview.style.display = 'block';
-}else{
-preview.style.display = 'none';
-}
-});
-}
-
-document.addEventListener("DOMContentLoaded", function(){
-refreshView();
-setupImageUpload('form-image-file', 'form-image', 'form-image-preview');
-setupImageUpload('gallery-form-image-file', 'gallery-form-image', 'gallery-form-image-preview');
-setupImageUpload('team-form-image-file', 'team-form-image', 'team-form-image-preview');
-const initialHash = window.location.hash.replace('#','');
-showPage(initialHash || 'home');
-});
-</script>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex transition-colors duration-200">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-all duration-300 -translate-x-full lg:translate-x-0 shrink-0">
+    <!-- Brand -->
+    <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+      <div class="flex items-center gap-3 overflow-hidden">
+        <div class="w-9 h-9 rounded-xl bg-blueprint-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i class="fa-solid fa-compass-drafting text-base"></i>
+        </div>
+        <div class="sidebar-label truncate">
+          <div class="font-bold text-sm tracking-tight leading-none">ArchStudio</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Plans &amp; Consultancy</div>
+        </div>
+      </div>
+      <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 overflow-y-auto p-3 space-y-1.5">
+      <!-- Dashboard -->
+      <button onclick="navigate('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-blueprint-600 text-white shadow-sm">
+        <i class="fa-solid fa-chart-pie w-4 text-center"></i>
+        <span class="sidebar-label truncate">Dashboard</span>
+      </button>
+      <button onclick="navigate('site-home')" id="nav-home" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <i class="fa-solid fa-house w-4 text-center text-blueprint-500"></i>
+        <span class="sidebar-label truncate">Home</span>
+      </button>
+
+      <!-- Plans Accordion -->
+      <div>
+        <button onclick="togglePlansAccordion()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="flex items-center gap-3">
+            <i class="fa-solid fa-layer-group w-4 text-center text-blueprint-500"></i>
+            <span class="sidebar-label truncate">Plans</span>
+          </span>
+          <i id="plansChevron" class="sidebar-label fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+        </button>
+        <div id="plansSubmenu" class="mt-1 pl-4 space-y-1"></div>
+      </div>
+      <button onclick="navigate('site-gallery')" id="nav-gallery" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <i class="fa-solid fa-images w-4 text-center text-blueprint-500"></i>
+        <span class="sidebar-label truncate">Gallery</span>
+      </button>
+
+      <!-- Consultancy Services -->
+      <button onclick="navigate('services')" id="nav-services" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <i class="fa-solid fa-briefcase w-4 text-center text-emerald-500"></i>
+        <span class="sidebar-label truncate">Consultancy Services</span>
+      </button>
+
+      <!-- Website (from Index) -->
+      <div id="siteNav" class="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 space-y-1"></div>
+    </nav>
+
+    <!-- Sidebar Footer Controls -->
+    <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+      <!-- Upload Button -->
+      <button onclick="openUploadModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blueprint-600 hover:bg-blueprint-700 text-white text-xs font-bold shadow-sm transition">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <span class="sidebar-label">Upload Floor Plan</span>
+      </button>
+
+      <!-- Dark Mode Toggle -->
+      <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+        <span class="flex items-center gap-2">
+          <i id="themeIconSidebar" class="fa-solid fa-moon text-blueprint-600 dark:text-amber-400"></i>
+          <span class="sidebar-label" id="themeLabelSidebar">Dark Mode</span>
+        </span>
+        <span class="sidebar-label text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Theme</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="min-w-0">
+          <h1 id="pageTitle" class="text-sm sm:text-base font-bold truncate">Advanced Analytics Dashboard</h1>
+          <p id="pageSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">Real-time portfolio metrics, CAD blueprint insights &amp; cost analytics</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Font Selector (A–Y) -->
+        <div class="relative flex items-center">
+          <i class="fa-solid fa-font absolute left-2.5 text-[11px] text-slate-400 pointer-events-none"></i>
+          <select id="fontSelector" onchange="applyFont(this.value)" title="Select UI Font (A–Y)" class="pl-7 pr-6 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500 max-w-[140px] sm:max-w-[170px] truncate cursor-pointer">
+          </select>
+        </div>
+
+        <!-- Currency Toggle -->
+        <div class="hidden sm:flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+          <button id="curUSD" onclick="setCurrency('USD')" class="px-2 py-1 rounded-lg transition">USD</button>
+          <button id="curKES" onclick="setCurrency('KES')" class="px-2 py-1 rounded-lg transition">KES</button>
+        </div>
+
+        <!-- Theme Toggle Header -->
+        <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center transition" title="Toggle Light/Dark Mode">
+          <i id="themeIconHeader" class="fa-solid fa-moon text-sm"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Content -->
+    <main id="mainContent" class="flex-1 w-full min-w-0 p-4 sm:p-6"></main>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: UPLOAD FLOOR PLAN                                                  -->
+  <!-- ========================================================================= -->
+  <div id="uploadModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl my-8">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Upload House Plan</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Upload your 3D exterior render and/or floor plan sheet (image or PDF)</p>
+        </div>
+        <button onclick="closeUploadModal()" class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="uploadForm" onsubmit="handlePlanUpload(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Plan Title *</label>
+            <input id="planTitle" required placeholder="e.g., Modern 2BR Flat-Roof Villa" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Plan Code</label>
+            <input id="planCode" placeholder="e.g., ARC-2B-205" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Category *</label>
+            <select id="planCategory" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500">
+              <option>Bedsitter</option>
+              <option>1 Bedroom</option>
+              <option selected>2 Bedroom</option>
+              <option>3 Bedroom</option>
+              <option>4 Bedroom</option>
+              <option>Flats / Apartments</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Status</label>
+            <select id="planStatus" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500">
+              <option>Ready to Build</option>
+              <option>Approved</option>
+              <option>In Review</option>
+              <option>Concept</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Dimensions *</label>
+            <input id="planDimensions" required placeholder="30'0&quot; × 25'0&quot;" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Area (m²) *</label>
+            <input id="planArea" type="number" step="0.1" required placeholder="96" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Floors</label>
+            <input id="planFloors" placeholder="1" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Est. Cost (USD)</label>
+            <input id="planCost" type="number" placeholder="38500" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Plot Size</label>
+          <input id="planPlot" placeholder="50×100 ft" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Floor Plan / Combined Sheet File (Image or PDF)</label>
+          <input type="file" accept="image/*,.pdf" onchange="handleFileSelect(event)" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blueprint-50 file:text-blueprint-700 dark:file:bg-blueprint-900/40 dark:file:text-blueprint-300" />
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <i class="fa-solid fa-video text-blueprint-500"></i>
+            <span>Attach Video Walkthrough (Optional)</span>
+          </div>
+          <input type="file" accept="video/*" onchange="handleVideoSelect(event)" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blueprint-50 file:text-blueprint-700 dark:file:bg-blueprint-900/40 dark:file:text-blueprint-300" />
+          <input id="planVideoUrl" type="url" placeholder="Or paste YouTube / direct video URL (https://...)" class="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+          <div id="videoUploadHint" class="text-[10px] text-slate-400">Supports MP4, WebM, MOV (small clips for local storage) or YouTube/direct video links.</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Design Notes</label>
+          <textarea id="planNotes" rows="2" placeholder="Veranda, natural lighting, finishes..." class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeUploadModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-blueprint-600 hover:bg-blueprint-700 text-white shadow-sm">Save Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: HOUSE PLAN PREVIEW (EXTERIOR + FLOOR PLAN)                         -->
+  <!-- ========================================================================= -->
+  <div id="previewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden my-6 flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="prevCode" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-900 dark:bg-slate-700 text-white"></span>
+          <span id="prevCategory" class="text-xs font-semibold text-blueprint-600 dark:text-blueprint-400"></span>
+          <span id="prevStatus" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-xl text-xs">
+            <button onclick="zoomBlueprint(-0.2)" class="px-1.5 hover:text-blueprint-600" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
+            <span id="zoomLabel" class="font-mono text-[11px] w-10 text-center">100%</span>
+            <button onclick="zoomBlueprint(0.2)" class="px-1.5 hover:text-blueprint-600" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+            <button onclick="resetZoom()" class="px-1.5 text-slate-400 hover:text-blueprint-600" title="Reset Zoom"><i class="fa-solid fa-rotate-left"></i></button>
+          </div>
+          <button onclick="closePreviewModal()" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 flex-1 overflow-y-auto">
+        <div class="lg:col-span-7 p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-950/80 flex items-center justify-center overflow-auto">
+          <div id="prevMedia" class="transition-transform duration-200 origin-center w-full flex justify-center"></div>
+        </div>
+        <div class="lg:col-span-5 p-5 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 space-y-4">
+          <div>
+            <h3 id="prevTitle" class="text-lg font-bold leading-snug"></h3>
+            <p id="prevDate" class="text-[11px] text-slate-400 mt-0.5"></p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div class="text-[10px] text-slate-400 uppercase font-semibold">Dimensions</div>
+              <div id="prevDimensions" class="font-bold mt-0.5"></div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div class="text-[10px] text-slate-400 uppercase font-semibold">Total Area</div>
+              <div id="prevArea" class="font-bold mt-0.5"></div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div class="text-[10px] text-slate-400 uppercase font-semibold">Plot Size</div>
+              <div id="prevPlot" class="font-bold mt-0.5"></div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div class="text-[10px] text-slate-400 uppercase font-semibold">Floors</div>
+              <div id="prevFloors" class="font-bold mt-0.5"></div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-blueprint-50 dark:bg-blueprint-900/30 border border-blueprint-200/60 dark:border-blueprint-800/60 flex items-center justify-between">
+            <span class="text-xs font-semibold text-blueprint-800 dark:text-blueprint-200">Estimated Build Cost</span>
+            <span id="prevCost" class="text-base font-extrabold text-blueprint-700 dark:text-blueprint-300"></span>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Room Schedule</h4>
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/80 text-[10px] uppercase text-slate-500">
+                  <tr>
+                    <th class="text-left px-3 py-2">Room</th>
+                    <th class="text-left px-2 py-2">Size</th>
+                    <th class="text-right px-3 py-2">Area</th>
+                  </tr>
+                </thead>
+                <tbody id="prevRoomSchedule" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Architectural Notes</h4>
+            <p id="prevNotes" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"></p>
+          </div>
+          <div class="pt-2 flex items-center justify-end gap-2">
+            <button id="deletePlanBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 transition">
+              <i class="fa-solid fa-trash-can mr-1"></i> Delete Plan
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADD / EDIT CONSULTANCY SERVICE                                     -->
+  <!-- ========================================================================= -->
+  <div id="serviceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl my-8">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="serviceModalTitle" class="text-base font-bold">Add Consultancy Service</h3>
+        <button type="button" onclick="closeServiceModal()" class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="serviceForm" onsubmit="handleServiceSubmit(event)" class="p-5 space-y-3">
+        <input type="hidden" id="srvEditId" />
+        <div>
+          <label class="block text-xs font-semibold mb-1">Service Name *</label>
+          <input id="srvName" required class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Price</label>
+          <input id="srvPrice" placeholder="e.g., From $500 or Custom quote" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Icon</label>
+          <select id="srvIcon" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500">
+            <option value="fa-compass-drafting">Compass &amp; drafting</option>
+            <option value="fa-sitemap">Sitemap</option>
+            <option value="fa-cube">3D cube</option>
+            <option value="fa-stamp">Stamp</option>
+            <option value="fa-calculator">Calculator</option>
+            <option value="fa-helmet-safety">Hard hat</option>
+            <option value="fa-couch">Couch</option>
+            <option value="fa-hammer">Hammer</option>
+            <option value="fa-city">City</option>
+            <option value="fa-tree">Tree</option>
+            <option value="fa-building">Building</option>
+            <option value="fa-ruler-combined">Ruler</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Description *</label>
+          <textarea id="srvDesc" rows="3" required class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeServiceModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-blueprint-600 hover:bg-blueprint-700 text-white shadow-sm">Save Service</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: REQUEST A QUOTE                                                    -->
+  <!-- ========================================================================= -->
+  <div id="quoteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl my-8">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Request a Quote</h3>
+          <p id="quoteServiceLabel" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <button type="button" onclick="closeQuoteModal()" class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="quoteForm" onsubmit="handleQuoteSubmit(event)" class="p-5 space-y-3">
+        <input type="hidden" id="quoteServiceName" />
+        <input id="quoteClientName" required placeholder="Your name" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        <input id="quoteContact" required placeholder="Email or phone" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        <textarea id="quoteBrief" rows="3" required placeholder="Brief description of your project" class="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500"></textarea>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeQuoteModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-blueprint-600 hover:bg-blueprint-700 text-white shadow-sm">Send Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADMIN LOGIN (Ctrl+Shift+L)                                         -->
+  <!-- ========================================================================= -->
+  <div id="authModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-blueprint-500/60 rounded-2xl w-full max-w-sm shadow-2xl p-6">
+      <h3 class="text-lg font-bold text-center text-blueprint-600 dark:text-blueprint-400 mb-4">Security Verification</h3>
+      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+        <input type="email" id="authUser" placeholder="Email Address" required class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        <input type="password" id="authPass" placeholder="Password" required class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blueprint-500" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blueprint-600 hover:bg-blueprint-700 text-white text-sm font-bold">Verify Identity</button>
+        <button type="button" onclick="closeAuthModal()" class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-semibold">Cancel</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADD / EDIT WEBSITE ITEM (project, gallery, team, testimonial)      -->
+  <!-- ========================================================================= -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl my-8">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="itemModalTitle" class="text-base font-bold">Add Item</h3>
+        <button type="button" onclick="closeItemModal()" class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="itemForm" onsubmit="handleItemSubmit(event)" class="p-5 space-y-3">
+        <input type="hidden" id="itemType" />
+        <input type="hidden" id="itemId" />
+        <div id="itemFields" class="space-y-3"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeItemModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-blueprint-600 hover:bg-blueprint-700 text-white shadow-sm">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PROJECT / GALLERY DETAILS                                          -->
+  <!-- ========================================================================= -->
+  <div id="detailModal" onclick="closeDetail()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto">
+    <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden my-6 flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="detCode" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-900 dark:bg-slate-700 text-white"></span>
+          <span id="detCategory" class="text-xs font-semibold text-blueprint-600 dark:text-blueprint-400"></span>
+          <span id="detBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-xl text-xs">
+            <button type="button" onclick="zoomDetail(-0.2)" class="px-1.5 hover:text-blueprint-600" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
+            <span id="detZoomLabel" class="font-mono text-[11px] w-10 text-center">100%</span>
+            <button type="button" onclick="zoomDetail(0.2)" class="px-1.5 hover:text-blueprint-600" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+            <button type="button" onclick="zoomDetail(0)" class="px-1.5 text-slate-400 hover:text-blueprint-600" title="Reset Zoom"><i class="fa-solid fa-rotate-left"></i></button>
+          </div>
+          <button type="button" onclick="closeDetail()" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 flex-1 overflow-y-auto">
+        <div class="lg:col-span-7 p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-950/80 flex items-center justify-center overflow-auto">
+          <div id="detMedia" class="transition-transform duration-200 origin-center w-full flex justify-center">
+            <img id="detailImg" src="" alt="" class="max-h-[70vh] w-auto max-w-full object-contain rounded-xl shadow-sm" />
+          </div>
+        </div>
+        <div class="lg:col-span-5 p-5 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 space-y-4">
+          <div>
+            <h3 id="detailTitle" class="text-lg font-bold leading-snug"></h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Archtecure Hub portfolio</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[10px] text-slate-400 uppercase font-semibold">Type</div><div id="detType" class="font-bold mt-0.5"></div></div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[10px] text-slate-400 uppercase font-semibold">Item</div><div id="detPos" class="font-bold mt-0.5"></div></div>
+          </div>
+          <div>
+            <h4 id="detDescHead" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Project Details</h4>
+            <p id="detailDesc" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"></p>
+          </div>
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-2">
+              <button type="button" onclick="stepDetail(-1)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"><i class="fa-solid fa-chevron-left mr-1"></i> Previous</button>
+              <button type="button" onclick="stepDetail(1)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Next <i class="fa-solid fa-chevron-right ml-1"></i></button>
+            </div>
+            <div id="detAdmin" class="flex gap-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back to top (website pages only) -->
+  <button id="topBtn" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="hidden fixed right-5 bottom-20 z-40 w-11 h-11 rounded-full bg-blueprint-600 hover:bg-blueprint-700 text-white shadow-lg" title="Back to top"><i class="fa-solid fa-arrow-up"></i></button>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2"></div>
+
+  <!-- ========================================================================= -->
+  <!-- APPLICATION SCRIPT                                                        -->
+  <!-- ========================================================================= -->
+  <script src="script.js"></script>
 </body>
 </html>
