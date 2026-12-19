@@ -176,8 +176,13 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xffffff);
 
-    const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 500);
-    camera.position.set(...SCENES_CAM[3].pos);
+    const perspCam = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 500);
+    perspCam.position.set(...SCENES_CAM[3].pos);
+    const orthoCam = new THREE.OrthographicCamera(-22, 22, 22, -22, 0.1, 1000);
+    let camera = perspCam;          // the active camera (3D perspective or 2D plan)
+    let viewMode = '3d';            // '3d' | '2d'
+    let saved3d = null;
+    const PLAN_HALF = 22;           // world units visible top-to-bottom at zoom 1
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(wrap.clientWidth, wrap.clientHeight);
@@ -188,6 +193,51 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(...SCENES_CAM[3].target);
+
+    function fitOrtho() {
+      const w = wrap.clientWidth, h = Math.max(1, wrap.clientHeight);
+      const a = w / h;
+      orthoCam.left = -PLAN_HALF * a; orthoCam.right = PLAN_HALF * a;
+      orthoCam.top = PLAN_HALF; orthoCam.bottom = -PLAN_HALF;
+      orthoCam.updateProjectionMatrix();
+    }
+    function syncViewButtons() {
+      const on = 'bg-blue-600 text-white border-blue-700';
+      const off = 'bg-white/80 hover:bg-white text-slate-800 border-slate-400';
+      [['btn-view-3d', '3d', 'rounded-l-sm'], ['btn-view-2d', '2d', 'rounded-r-sm -ml-px']].forEach(([id, m, extra]) => {
+        const b = document.getElementById(id);
+        if (b) b.className = `px-2.5 py-0.5 text-[11px] font-semibold border ${extra} ${viewMode === m ? on : off}`;
+      });
+    }
+    function setViewMode(mode) {
+      if (mode === viewMode) return;
+      if (mode === '2d') {
+        saved3d = { pos: perspCam.position.clone(), target: controls.target.clone() };
+        const tx = controls.target.x, tz = controls.target.z;
+        camera = orthoCam;
+        controls.object = orthoCam;
+        controls.target.set(tx, 0, tz);
+        orthoCam.position.set(tx, 150, tz + 0.001);
+        orthoCam.zoom = 1;
+        fitOrtho();
+        controls.enableRotate = false;
+      } else {
+        camera = perspCam;
+        controls.object = perspCam;
+        controls.enableRotate = true;
+        if (saved3d) { perspCam.position.copy(saved3d.pos); controls.target.copy(saved3d.target); }
+      }
+      viewMode = mode;
+      controls.update();
+      syncViewButtons();
+      rebuildScene();
+      setTool(currentTool);
+      const sp = document.getElementById('status-prompt');
+      if (sp) sp.textContent = mode === '2d'
+        ? '2D plan view: top-down. Drag to pan, scroll to zoom. Drawing tools work as usual.'
+        : '3D view: orbit, pan and zoom freely.';
+    }
+    function goto3d() { if (viewMode === '2d') setViewMode('3d'); }
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.72));
     const sun = new THREE.DirectionalLight(0xffffff, 1.05);
@@ -871,6 +921,8 @@
           continue;
         }
 
+        if (obj.kind === 'roof' && viewMode === '2d') continue;   // plan view looks "through" the roof
+
         if (obj.kind === 'roof') {
           const dm = roofDims(obj);
           const rgeom = makeRoofGeometry(obj);
@@ -991,7 +1043,7 @@
       const isCam = ['orbit', 'pan', 'zoom', 'walk'].includes(t);
       controls.enabled = true;
       controls.mouseButtons.LEFT = isCam
-        ? (t === 'pan' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE)
+        ? ((t === 'pan' || viewMode === '2d') ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE)
         : null;
 
       const prompts = {
@@ -1197,12 +1249,14 @@
         ['Delete Selection', () => { if (selectedId) { state.objects = state.objects.filter(x => x.id !== selectedId && x.hostId !== selectedId); selectedId = null; pushHistory(); rebuildScene(); } }],
       ],
       view: [
+        ['3D View (3)', () => setViewMode('3d')],
+        ['2D Plan View (2)', () => setViewMode('2d')],
         ['Shaded with Textures', () => { state.hiddenLine = false; rebuildScene(); }],
         ['Hidden Line', () => { state.hiddenLine = true; rebuildScene(); }],
         ['Toggle Axes', () => { state.showAxes = !state.showAxes; document.getElementById('chk-axes').checked = state.showAxes; rebuildScene(); }],
       ],
       camera: [
-        ['Zoom Extents', () => { camera.position.set(...SCENES_CAM[0].pos); controls.target.set(...SCENES_CAM[0].target); controls.update(); }],
+        ['Zoom Extents', () => { goto3d(); camera.position.set(...SCENES_CAM[0].pos); controls.target.set(...SCENES_CAM[0].target); controls.update(); }],
         ['Orbit', () => setTool('orbit')],
         ['Pan', () => setTool('pan')],
       ],
@@ -1407,6 +1461,7 @@
       else document.exitFullscreen?.().catch(() => {});
     };
     document.getElementById('win-reset').onclick = () => {
+      if (viewMode === '2d') { orthoCam.zoom = 1; orthoCam.updateProjectionMatrix(); controls.target.set(0, 0, 0); orthoCam.position.set(0, 150, 0.001); controls.update(); return; }
       camera.position.set(...SCENES_CAM[3].pos);
       controls.target.set(...SCENES_CAM[3].target);
       controls.update();
@@ -1460,6 +1515,7 @@
           tab.classList.add('active');
           const idx = Number(tab.dataset.scene) || 0;
           const cam = SCENES_CAM[idx % SCENES_CAM.length];
+          goto3d();
           camera.position.set(...cam.pos);
           controls.target.set(...cam.target);
           controls.update();
@@ -1472,6 +1528,7 @@
       const tabsWrap = document.getElementById('scene-tabs');
       const addBtn = document.getElementById('btn-add-scene');
       const idx = tabsWrap.querySelectorAll('.scene-tab').length;
+      goto3d();
       SCENES_CAM.push({ pos: [...camera.position], target: [...controls.target] });
       const tab = document.createElement('div');
       tab.className = 'scene-tab';
@@ -1559,6 +1616,8 @@
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if (e.key === '2' && !e.ctrlKey && !e.metaKey) { setViewMode('2d'); return; }
+      if (e.key === '3' && !e.ctrlKey && !e.metaKey) { setViewMode('3d'); return; }
       if (e.key === 'Escape') { placeStart = null; lastDir = null; clearGhost(); say('Cancelled.'); return; }
       if (e.key.toLowerCase() === 'g' && currentTool === 'roof') { cycleRoofStyle(); return; }
       const map = { ' ': 'select', w: 'wall', i: 'window', d: 'door', g: 'roof', r: 'rect', p: 'push', l: 'line', c: 'circle', b: 'paint', m: 'move', e: 'erase', o: 'orbit', h: 'pan', z: 'zoom' };
@@ -1566,12 +1625,17 @@
       if (t) setTool(t);
     });
 
+    document.getElementById('btn-view-3d').onclick = () => setViewMode('3d');
+    document.getElementById('btn-view-2d').onclick = () => setViewMode('2d');
+    syncViewButtons();
+
     function resizeStudio() {
       const w = wrap.clientWidth;
       const h = Math.max(1, wrap.clientHeight);
       if (!w) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      perspCam.aspect = w / h;
+      perspCam.updateProjectionMatrix();
+      fitOrtho();
       renderer.setSize(w, h);
     }
     window.addEventListener('resize', resizeStudio);
