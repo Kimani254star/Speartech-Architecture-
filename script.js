@@ -739,6 +739,7 @@ function render() {
   const studioEl = document.getElementById('studioRoot');
   const inStudio = state.view === 'studio';
   main.classList.toggle('hidden', inStudio);
+  document.body.classList.toggle('studio-open', inStudio);
   if (studioEl) {
     studioEl.classList.toggle('hidden', !inStudio);
     studioEl.classList.toggle('flex', inStudio);

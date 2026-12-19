@@ -197,6 +197,14 @@
     }
 #studioRoot .dropdown-item:hover { background: #2563eb; color: #fff; }
   </style>
+  <style id="studioOpenStyles">
+    /* While the 3D Studio is open, nothing from the main app shows */
+    body.studio-open { overflow: hidden; }
+    body.studio-open #sidebar,
+    body.studio-open #sidebarBackdrop,
+    body.studio-open header,
+    body.studio-open #mainContent { display: none !important; }
+  </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex transition-colors duration-200">
 
@@ -320,7 +328,7 @@
     <!-- Main Dynamic Content -->
     <main id="mainContent" class="flex-1 w-full min-w-0 p-4 sm:p-6"></main>
     <!-- 3D Studio module (merged from studio.html) -->
-    <section id="studioRoot" class="hidden flex-col fixed inset-0 z-[60] h-screen w-screen overflow-hidden">
+    <section id="studioRoot" class="hidden flex-col fixed inset-0 h-screen w-screen overflow-hidden" style="z-index:9000">
   <!-- 1. Top Menu Bar + Window Controls -->
   <div class="menubar flex items-center justify-between px-1.5 select-none">
     <div id="menu-bar" class="flex items-center gap-0.5">
