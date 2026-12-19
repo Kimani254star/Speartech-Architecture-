@@ -735,7 +735,15 @@ function render() {
   if ((state.view === 'site-admin' || state.view === 'site-consult') && !state.admin) state.view = 'dashboard';
   renderSiteNav();
   syncMainNav();
-  main.classList.toggle('!p-0', state.view === 'site-home' || state.view === 'studio');
+  main.classList.toggle('!p-0', state.view === 'site-home');
+  const studioEl = document.getElementById('studioRoot');
+  const inStudio = state.view === 'studio';
+  main.classList.toggle('hidden', inStudio);
+  if (studioEl) {
+    studioEl.classList.toggle('hidden', !inStudio);
+    studioEl.classList.toggle('flex', inStudio);
+    if (inStudio) window.dispatchEvent(new Event('studio:show'));
+  }
   const topBtn = document.getElementById('topBtn');
   if (topBtn) topBtn.classList.toggle('hidden', !state.view.startsWith('site-'));
 
@@ -755,9 +763,6 @@ function render() {
   } else if (state.view === 'studio') {
     if (titleEl) titleEl.textContent = '3D Studio';
     if (subEl) subEl.textContent = 'Acacia 3D architectural modelling workspace';
-    if (!main.querySelector('#studioFrame')) {
-      main.innerHTML = '<iframe id="studioFrame" src="studio.html" title="Acacia 3D Architectural Studio" class="block w-full border-0 bg-white" style="height: calc(100vh - 4rem)"></iframe>';
-    }
   } else if (state.view.startsWith('site-')) {
     renderSiteView(main, titleEl, subEl);
   }

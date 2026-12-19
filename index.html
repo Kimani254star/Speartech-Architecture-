@@ -43,6 +43,160 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lato:wght@300;400;700&family=Merriweather:wght@300;400;700&family=Montserrat:wght@400;500;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Serif:wght@400;700&family=Nunito:wght@400;600;700&family=Open+Sans:wght@400;600;700&family=Playfair+Display:wght@400;600;700&family=Poppins:wght@400;500;600;700&family=Quicksand:wght@400;600;700&family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="style.css" />
+
+  <!-- 3D Studio module: three.js import map + scoped styles -->
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/" } }
+  </script>
+  <style id="studioStyles">
+#studioRoot {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #e5e9f0;
+      color: #1e293b;
+      overflow: hidden;
+      font-size: 12px;
+    }
+#studioRoot .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+#studioRoot .menubar {
+      background: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+      height: 24px;
+    }
+#studioRoot .menu-item {
+      padding: 2px 7px;
+      font-size: 11px;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+#studioRoot .menu-item:hover { background: #dbeafe; }
+#studioRoot #ribbon {
+      background: #e2e8f0;
+      border-bottom: 1px solid #94a3b8;
+    }
+#studioRoot .ribbon-row {
+      border-bottom: 1px solid #cbd5e1;
+      min-height: 28px;
+    }
+#studioRoot .ribbon-btn {
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      font-size: 13px;
+      cursor: pointer;
+      color: #1e293b;
+      background: transparent;
+      flex-shrink: 0;
+    }
+#studioRoot .ribbon-btn:hover { background: #cbd5e1; border-color: #94a3b8; }
+#studioRoot .ribbon-btn.active { background: #bfdbfe; border-color: #3b82f6; }
+#studioRoot .ribbon-btn svg.w-4 { width: 20px; height: 20px; }
+#studioRoot .ribbon-btn svg,
+#studioRoot .tool-big svg { pointer-events: none; }
+#studioRoot .ribbon-sep { width: 1px; height: 24px; background: #94a3b8; margin: 0 3px; flex-shrink: 0; }
+#studioRoot .left-palette {
+      width: 78px !important;
+      display: grid !important;
+      grid-template-columns: repeat(2, 34px);
+      justify-content: center;
+      align-content: start;
+      justify-items: center;
+      gap: 2px !important;
+      padding: 4px 0 !important;
+      background: #e2e8f0;
+      border-right: 1px solid #94a3b8;
+      overflow-y: auto;
+    }
+#studioRoot .tool-big {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 13px;
+      background: transparent;
+    }
+#studioRoot .tool-big:hover { background: #cbd5e1; border-color: #94a3b8; }
+#studioRoot .tool-big.active { background: #bfdbfe; border-color: #2563eb; }
+#studioRoot .scene-bar {
+      height: 24px;
+      background: #cbd5e1;
+      border-bottom: 1px solid #94a3b8;
+    }
+#studioRoot .scene-tab {
+      padding: 2px 10px;
+      font-size: 11px;
+      background: #e2e8f0;
+      border: 1px solid #94a3b8;
+      border-bottom: none;
+      border-radius: 3px 3px 0 0;
+      cursor: pointer;
+    }
+#studioRoot .scene-tab.active {
+      background: #ffffff;
+      font-weight: 600;
+      border-bottom: 1px solid #ffffff;
+      margin-bottom: -1px;
+    }
+#studioRoot #viewport-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: #d8dee9;
+    }
+#studioRoot .tray {
+      width: 256px;
+      background: #e5e9f0;
+      border-left: 1px solid #94a3b8;
+      overflow-y: auto;
+    }
+#studioRoot .tray-card {
+      border-bottom: 1px solid #94a3b8;
+      background: #f1f5f9;
+    }
+#studioRoot .tray-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 8px;
+      background: #d8dee9;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid #cbd5e1;
+    }
+#studioRoot .tray-body { padding: 6px 8px; font-size: 11px; }
+#studioRoot .tray-body.collapsed { display: none; }
+#studioRoot .status-bar {
+      height: 24px;
+      background: #e2e8f0;
+      border-top: 1px solid #94a3b8;
+      font-size: 11px;
+    }
+#studioRoot .dropdown-menu {
+      position: fixed;
+      z-index: 999;
+      background: #f8fafc;
+      border: 1px solid #94a3b8;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      min-width: 190px;
+      padding: 3px 0;
+      font-size: 11px;
+    }
+#studioRoot .dropdown-item {
+      padding: 4px 12px;
+      cursor: pointer;
+    }
+#studioRoot .dropdown-item:hover { background: #2563eb; color: #fff; }
+  </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex transition-colors duration-200">
 
@@ -165,6 +319,308 @@
 
     <!-- Main Dynamic Content -->
     <main id="mainContent" class="flex-1 w-full min-w-0 p-4 sm:p-6"></main>
+    <!-- 3D Studio module (merged from studio.html) -->
+    <section id="studioRoot" class="hidden flex-col w-full min-w-0" style="height: calc(100vh - 4rem)">
+  <!-- 1. Top Menu Bar + Window Controls -->
+  <div class="menubar flex items-center justify-between px-1.5 select-none">
+    <div id="menu-bar" class="flex items-center gap-0.5">
+      <div class="menu-item" data-menu="file">File</div>
+      <div class="menu-item" data-menu="edit">Edit</div>
+      <div class="menu-item" data-menu="view">View</div>
+      <div class="menu-item" data-menu="camera">Camera</div>
+      <div class="menu-item" data-menu="draw">Draw</div>
+      <div class="menu-item" data-menu="tools">Tools</div>
+      <div class="menu-item" data-menu="window">Window</div>
+      <div class="menu-item" data-menu="extensions">Extensions</div>
+      <div class="menu-item" data-menu="help">Help</div>
+      <div class="menu-item font-semibold text-blue-700" data-menu="render">Render</div>
+    </div>
+    <div class="flex items-center gap-2 text-[11px] text-slate-600 pr-1">
+      <span class="hidden sm:inline font-medium text-slate-700">Acacia Pro 2026</span>
+      <div class="flex items-center gap-1">
+        <button id="win-min" title="Toggle Default Tray" class="w-5 h-4 text-[10px] leading-none border border-slate-400 bg-slate-100 hover:bg-slate-200">—</button>
+        <button id="win-max" title="Toggle Fullscreen" class="w-5 h-4 text-[10px] leading-none border border-slate-400 bg-slate-100 hover:bg-slate-200">□</button>
+        <button id="win-reset" title="Reset Camera View" class="w-5 h-4 text-[10px] leading-none border border-slate-400 bg-rose-100 hover:bg-rose-500 hover:text-white">×</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Multi-Row Classic Toolbar Ribbon -->
+  <div id="ribbon" class="flex flex-col">
+    <div class="ribbon-row flex items-center gap-0.5 px-1.5 py-0.5 overflow-x-auto">
+      <button id="rb-new" class="ribbon-btn" title="New (blank canvas)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </button>
+      <button id="rb-sample" class="ribbon-btn" title="Load sample mansard palace">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V11l7-6 7 6v10M9 21v-6h6v6"/></svg>
+      </button>
+      <button id="rb-save" class="ribbon-btn" title="Save (Ctrl+S)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      </button>
+      <div class="ribbon-sep"></div>
+      <button id="rb-undo" class="ribbon-btn" title="Undo (Ctrl+Z)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      </button>
+      <button id="rb-redo" class="ribbon-btn" title="Redo (Ctrl+Y)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+      </button>
+      <button id="rb-erase" class="ribbon-btn" title="Eraser (E)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/></svg>
+      </button>
+      <div class="ribbon-sep"></div>
+      <button id="rb-style-shaded" class="ribbon-btn active" title="Shaded with Textures">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="2" fill-opacity="0.25" stroke="currentColor" stroke-width="1.8"/><path d="M3 15l6-6 5 5 7-7v14H3z"/></svg>
+      </button>
+      <button id="rb-style-hidden" class="ribbon-btn" title="Hidden Line (SketchUp Style)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+      </button>
+      <button id="rb-shadows" class="ribbon-btn active" title="Toggle Solar Shadows">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+      </button>
+      <div class="flex items-center gap-1 px-1.5 text-[10px] text-slate-700">
+        <span class="mono">J F M A M J J A S O N D</span>
+        <input id="solar-slider" type="range" min="6" max="20" step="0.25" value="15.5" class="w-24 h-1.5 accent-blue-600 cursor-pointer" title="Solar timeline" />
+        <span id="solar-time" class="mono w-10 text-right">15:30</span>
+      </div>
+      <div class="ribbon-sep"></div>
+      <select id="ribbon-layer-select" class="text-[11px] bg-white border border-slate-400 rounded-sm px-1.5 py-0.5 text-slate-800">
+        <option value="Layer0">Layer0</option>
+      </select>
+      <button id="rb-export-obj" class="ml-auto px-2 py-0.5 text-[11px] font-medium bg-white hover:bg-blue-50 border border-slate-400 rounded-sm text-slate-800">Export OBJ</button>
+    </div>
+
+    <div class="ribbon-row flex items-center gap-1 px-1.5 py-0.5 overflow-x-auto bg-[#edf1f7]">
+      <span class="text-[11px] text-slate-700 font-medium">Type:</span>
+      <select id="type-select" class="text-[11px] bg-white border border-slate-400 rounded-sm px-1.5 py-0.5 text-slate-800">
+        <option value="undefined">&lt;undefined&gt;</option>
+        <option value="excavation">Excavation Pit</option>
+        <option value="concrete">Concrete Slab</option>
+        <option value="steel">Steel Structure</option>
+        <option value="road">Asphalt Road</option>
+      </select>
+      <div class="ribbon-sep"></div>
+      <button data-tool="select" class="ribbon-btn r-tool active" title="Select (Space)">⬈</button>
+      <button data-tool="erase" class="ribbon-btn r-tool" title="Eraser (E)">⌫</button>
+      <div class="ribbon-sep"></div>
+      <button data-tool="line" class="ribbon-btn r-tool" title="Line (L)">╱</button>
+      <button data-tool="freehand" class="ribbon-btn r-tool" title="Freehand">〰</button>
+      <button data-tool="rect" class="ribbon-btn r-tool" title="Rectangle (R)">▭</button>
+      <button data-tool="circle" class="ribbon-btn r-tool" title="Circle (C)">○</button>
+      <button data-tool="arc" class="ribbon-btn r-tool" title="Arc (A)">⌒</button>
+      <button data-tool="polygon" class="ribbon-btn r-tool" title="Polygon">⬡</button>
+      <div class="ribbon-sep"></div>
+      <button data-tool="wall" class="ribbon-btn r-tool" title="Wall (W)">▥</button>
+      <button data-tool="window" class="ribbon-btn r-tool" title="Window (I)">⊞</button>
+      <button data-tool="door" class="ribbon-btn r-tool" title="Door (D)">🚪</button>
+      <button data-tool="roof" class="ribbon-btn r-tool" title="Gable Roof (G)">⌂</button>
+      <div class="ribbon-sep"></div>
+      <button data-tool="push" class="ribbon-btn r-tool" title="Push/Pull (P)">↑</button>
+      <button data-tool="move" class="ribbon-btn r-tool" title="Move (M)">✥</button>
+      <button data-tool="rotate" class="ribbon-btn r-tool" title="Rotate (Q)">↻</button>
+      <button data-tool="scale" class="ribbon-btn r-tool" title="Scale (S)">⤢</button>
+      <button data-tool="followme" class="ribbon-btn r-tool" title="Follow Me">↪</button>
+      <button data-tool="offset" class="ribbon-btn r-tool" title="Offset (F)">▣</button>
+      <div class="ribbon-sep"></div>
+      <button data-tool="tape" class="ribbon-btn r-tool" title="Tape Measure (T)">📏</button>
+      <button data-tool="dimension" class="ribbon-btn r-tool" title="Dimensions">↔</button>
+      <button data-tool="text" class="ribbon-btn r-tool" title="3D Text">A1</button>
+      <button data-tool="axes" class="ribbon-btn r-tool" title="Axes">✳</button>
+      <button data-tool="paint" class="ribbon-btn r-tool" title="Paint Bucket (B)">🪣</button>
+      <div class="ribbon-sep"></div>
+      <button data-tool="orbit" class="ribbon-btn r-tool" title="Orbit (O)">⟳</button>
+      <button data-tool="pan" class="ribbon-btn r-tool" title="Pan (H)">✋</button>
+      <button data-tool="zoom" class="ribbon-btn r-tool" title="Zoom (Z)">🔍</button>
+      <button id="rb-extents" class="ribbon-btn" title="Zoom Extents">⛶</button>
+      <button data-tool="walk" class="ribbon-btn r-tool" title="Walk">🚶</button>
+      <button data-tool="section" class="ribbon-btn r-tool" title="Section Plane">✂</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+    <aside class="left-palette flex flex-col items-center py-1 gap-0.5 shrink-0">
+      <button data-tool="select" class="tool-big active" title="Select (Space)">⬈</button>
+      <button data-tool="erase" class="tool-big" title="Eraser (E)">⌫</button>
+      <button data-tool="line" class="tool-big" title="Line (L)">╱</button>
+      <button data-tool="freehand" class="tool-big" title="Freehand">〰</button>
+      <button data-tool="arc" class="tool-big" title="Arc (A)">⌒</button>
+      <button data-tool="rect" class="tool-big" title="Rectangle (R)">▭</button>
+      <button data-tool="circle" class="tool-big" title="Circle (C)">○</button>
+      <button data-tool="polygon" class="tool-big" title="Polygon">⬡</button>
+      <button data-tool="wall" class="tool-big" title="Wall (W)">▥</button>
+      <button data-tool="window" class="tool-big" title="Window (I)">⊞</button>
+      <button data-tool="door" class="tool-big" title="Door (D)">🚪</button>
+      <button data-tool="roof" class="tool-big" title="Gable Roof (G)">⌂</button>
+      <button data-tool="push" class="tool-big" title="Push/Pull (P)">↑</button>
+      <button data-tool="move" class="tool-big" title="Move (M)">✥</button>
+      <button data-tool="rotate" class="tool-big" title="Rotate (Q)">↻</button>
+      <button data-tool="scale" class="tool-big" title="Scale (S)">⤢</button>
+      <button data-tool="followme" class="tool-big" title="Follow Me">↪</button>
+      <button data-tool="offset" class="tool-big" title="Offset (F)">▣</button>
+      <button data-tool="tape" class="tool-big" title="Tape Measure (T)">📏</button>
+      <button data-tool="dimension" class="tool-big" title="Dimensions">↔</button>
+      <button data-tool="axes" class="tool-big" title="Axes">✳</button>
+      <button data-tool="text" class="tool-big" title="3D Text">A1</button>
+      <button data-tool="orbit" class="tool-big" title="Orbit (O)">⟳</button>
+      <button data-tool="pan" class="tool-big" title="Pan (H)">✋</button>
+      <button data-tool="zoom" class="tool-big" title="Zoom (Z)">🔍</button>
+      <button id="left-extents" class="tool-big" title="Zoom Extents">⛶</button>
+      <button data-tool="walk" class="tool-big" title="Walk">🚶</button>
+      <button data-tool="section" class="tool-big" title="Section Plane">✂</button>
+    </aside>
+
+    <div class="flex flex-col flex-1 min-w-0 min-h-0">
+      <div id="scene-tabs" class="scene-bar flex items-end px-2 gap-1 shrink-0">
+        <div class="scene-tab" data-scene="0">1</div>
+        <div class="scene-tab" data-scene="1">2</div>
+        <div class="scene-tab" data-scene="2">3</div>
+        <div class="scene-tab active" data-scene="3">4</div>
+        <div class="scene-tab" data-scene="4">_3D_</div>
+        <div class="scene-tab" data-scene="5">_3D - jayvaai_</div>
+        <button id="btn-add-scene" title="Add Scene" class="ml-1 mb-0.5 px-1.5 py-0.5 text-[11px] bg-white/80 hover:bg-white border border-slate-400 rounded-sm">+</button>
+      </div>
+      <div id="viewport-wrap"></div>
+    </div>
+
+    <aside id="tray" class="tray shrink-0 hidden md:flex flex-col">
+      <div class="flex items-center justify-between px-2 py-1 bg-[#cfd6e0] border-b border-[#aeb8c7] text-[11px] font-semibold text-slate-800 shrink-0">
+        <span id="tray-title">JAY</span>
+        <button id="tray-close" class="px-1 hover:bg-slate-300 rounded-sm">×</button>
+      </div>
+      <div class="flex-1 overflow-y-auto">
+        <div class="tray-card">
+          <div class="tray-header" data-acc="entity"><span>▾ Entity Info</span><span>×</span></div>
+          <div id="acc-entity" class="tray-body space-y-1">
+            <div class="flex justify-between"><span class="text-slate-500">Element:</span><span id="ent-name" class="font-medium">None</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Layer:</span><span id="ent-layer" class="font-medium">Layer0</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Dimensions:</span><span id="ent-dims" class="mono">—</span></div>
+            <div id="ent-edit" class="space-y-1 pt-1 border-t border-slate-300 hidden"></div>
+          </div>
+        </div>
+
+        <div class="tray-card">
+          <div class="tray-header" data-acc="materials"><span>▾ Materials</span><span>×</span></div>
+          <div id="acc-materials" class="tray-body space-y-2">
+            <div class="flex items-center gap-2">
+              <div id="active-swatch" class="w-10 h-10 border border-slate-500 rounded-sm shrink-0 bg-[#c2c6cc]"></div>
+              <div class="flex-1 min-w-0">
+                <input id="mat-name-input" type="text" value="Color_000" class="w-full text-[11px] px-1.5 py-0.5 bg-white border border-slate-400 rounded-sm" />
+                <div class="text-[10px] text-slate-500 mt-0.5 truncate" id="mat-desc">Architectural gray plaster</div>
+              </div>
+            </div>
+            <div class="flex border-b border-slate-300 text-[11px]">
+              <button id="tab-select-mat" class="px-2 py-0.5 bg-white border border-b-0 border-slate-400 font-semibold rounded-t-sm">Select</button>
+              <button id="tab-edit-mat" class="px-2 py-0.5 text-slate-600 hover:bg-slate-200 rounded-t-sm">Edit</button>
+            </div>
+            <select id="mat-category" class="w-full text-[11px] bg-white border border-slate-400 rounded-sm px-1.5 py-0.5">
+              <option value="brick">Brick and Cladding</option>
+              <option value="stone">Stone & Roof</option>
+            </select>
+            <div id="mat-grid" class="grid grid-cols-5 gap-1"></div>
+          </div>
+        </div>
+
+        <div class="tray-card">
+          <div class="tray-header" data-acc="components"><span>▸ Components</span><span>×</span></div>
+          <div id="acc-components" class="tray-body collapsed space-y-1">
+            <button id="btn-insert-column" class="w-full text-left px-2 py-1 bg-white hover:bg-blue-50 border border-slate-300 rounded-sm">+ Classical Pilaster</button>
+            <button id="btn-insert-dormer" class="w-full text-left px-2 py-1 bg-white hover:bg-blue-50 border border-slate-300 rounded-sm">+ Mansard Dormer</button>
+          </div>
+        </div>
+
+        <div class="tray-card">
+          <div class="tray-header" data-acc="styles"><span>▾ Styles</span><span>×</span></div>
+          <div id="acc-styles" class="tray-body space-y-2">
+            <div class="flex items-center gap-2 bg-white border border-slate-300 p-1.5 rounded-sm">
+              <div class="w-10 h-10 border border-slate-400 bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-600 shrink-0">3D</div>
+              <div class="leading-tight">
+                <div id="style-active-name" class="font-semibold text-[11px]">Remove Edges</div>
+                <div id="style-active-desc" class="text-[10px] text-slate-500">Default colors, shaded with textures. White background.</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-style="default" class="style-card border border-slate-400 bg-white p-1 text-[10px] hover:border-blue-500 rounded-sm">
+                <div class="h-6 bg-slate-200 border border-slate-700 mb-0.5"></div>Default
+              </button>
+              <button data-style="noedges" class="style-card border-2 border-blue-600 bg-white p-1 text-[10px] rounded-sm">
+                <div class="h-6 bg-slate-200 mb-0.5"></div>No Edges
+              </button>
+              <button data-style="hidden" class="style-card border border-slate-400 bg-white p-1 text-[10px] hover:border-blue-500 rounded-sm">
+                <div class="h-6 bg-white border border-slate-500 mb-0.5"></div>Hidden
+              </button>
+            </div>
+            <label class="flex items-center gap-1.5"><input id="chk-edges" type="checkbox" /> Show black edges</label>
+            <label class="flex items-center gap-1.5"><input id="chk-axes" type="checkbox" checked /> Show axes (X/Y/Z)</label>
+            <label class="flex items-center gap-1.5"><input id="chk-grid" type="checkbox" /> Show ground grid</label>
+          </div>
+        </div>
+
+        <div class="tray-card">
+          <div class="tray-header" data-acc="scenes"><span>▸ Scenes</span><span>×</span></div>
+          <div id="acc-scenes" class="tray-body collapsed space-y-1 text-[11px]">
+            <div class="text-slate-600">Click the scene tabs above the viewport to switch camera views.</div>
+          </div>
+        </div>
+
+        <div class="tray-card">
+          <div class="tray-header" data-acc="layers"><span>▾ Layers</span><span>×</span></div>
+          <div id="acc-layers" class="tray-body space-y-1">
+            <div id="layers-list" class="space-y-0.5 text-[11px]"></div>
+          </div>
+        </div>
+      </div>
+      <div class="flex border-t border-slate-400 bg-[#d8dee9] text-[11px] shrink-0">
+        <button id="tray-tab-default" class="flex-1 py-1 border-r border-slate-400 hover:bg-slate-200">Default Tray</button>
+        <button id="tray-tab-jay" class="flex-1 py-1 bg-white font-semibold">JAY</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 5b. Bottom Extensions / Construction Strip -->
+  <div class="flex items-center gap-1 px-2 py-0.5 bg-[#e2e8f0] border-t border-slate-400 overflow-x-auto shrink-0">
+    <button id="ext-add-excavator" class="px-2 py-0.5 text-[10px] bg-white hover:bg-amber-50 border border-slate-400 rounded-sm">+ Excavator</button>
+    <button id="ext-add-truck" class="px-2 py-0.5 text-[10px] bg-white hover:bg-slate-100 border border-slate-400 rounded-sm">+ Dump Truck</button>
+    <button id="ext-add-car" class="px-2 py-0.5 text-[10px] bg-white hover:bg-blue-50 border border-slate-400 rounded-sm">+ Traffic Car</button>
+    <button id="ext-add-cabin" class="px-2 py-0.5 text-[10px] bg-white hover:bg-slate-100 border border-slate-400 rounded-sm">+ Site Cabin</button>
+    <button id="ext-load-palace" class="px-2 py-0.5 text-[10px] bg-white hover:bg-blue-50 border border-slate-400 rounded-sm">Load Palace</button>
+    <button id="ext-load-site" class="px-2 py-0.5 text-[10px] bg-blue-100 hover:bg-blue-200 border border-blue-500 font-semibold rounded-sm">Load Construction Site</button>
+  </div>
+
+  <!-- 6. Bottom Status Bar -->
+  <footer class="status-bar flex items-center justify-between px-2.5 gap-3 shrink-0">
+    <div id="status-prompt" class="truncate text-slate-800">
+      Select Type — Active scene: Construction Site (_3D_ - jayvaai_). Right-drag to orbit.
+    </div>
+    <form id="vcb-form" class="flex items-center gap-1.5 shrink-0" style="order:-1">
+      <label for="vcb-input" class="text-slate-700 font-medium">Measurements</label>
+      <input id="vcb-input" type="text" value="0mm" class="mono w-28 px-1.5 py-0.5 text-right bg-white border border-slate-400 rounded-sm text-slate-900 focus:outline-none focus:border-blue-600" />
+    </form>
+  </footer>
+
+  <div id="dropdown" class="dropdown-menu hidden"></div>
+
+  <!-- Render Studio Modal -->
+  <div id="render-modal" class="fixed inset-0 z-[1000] hidden bg-slate-900/60 items-center justify-center p-4">
+    <div class="bg-white border border-slate-400 rounded-md shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-3 py-2 bg-[#d8dee9] border-b border-slate-400">
+        <span class="font-semibold text-xs text-slate-800">Photorealistic Render Studio</span>
+        <button id="render-close" class="px-1.5 py-0.5 text-xs hover:bg-slate-300 rounded-sm">×</button>
+      </div>
+      <div class="p-3 space-y-3 bg-[#f1f5f9]">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="render-prompt" type="text" value="Photorealistic architectural photograph, modern timber and black standing-seam metal siding, floor-to-ceiling glass, natural daylight, lush garden landscaping, stone walkway" class="flex-1 text-xs px-2 py-1.5 bg-white border border-slate-400 rounded-sm" />
+          <button id="render-go" class="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-sm shrink-0">Render View</button>
+          <a id="render-download" download="acacia_render.png" class="hidden px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm shrink-0 text-center">Download</a>
+        </div>
+        <div id="render-status" class="text-[11px] text-slate-600 hidden">Generating photorealistic render from your 3D viewport...</div>
+        <div class="bg-slate-200 border border-slate-400 rounded-sm min-h-[260px] max-h-[60vh] flex items-center justify-center overflow-hidden">
+          <img id="render-output" alt="Rendered output" class="max-w-full max-h-[60vh] object-contain hidden" />
+          <span id="render-placeholder" class="text-xs text-slate-500 p-4 text-center">Click <b>Render View</b> to transform your current 3D viewport into a photorealistic Acacia architectural visualization.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+    </section>
   </div>
 
   <!-- ========================================================================= -->
@@ -513,5 +969,6 @@
   <!-- APPLICATION SCRIPT                                                        -->
   <!-- ========================================================================= -->
   <script src="script.js"></script>
+  <script type="module" src="studio.js"></script>
 </body>
 </html>
