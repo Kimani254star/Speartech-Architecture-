@@ -735,7 +735,7 @@ function render() {
   if ((state.view === 'site-admin' || state.view === 'site-consult') && !state.admin) state.view = 'dashboard';
   renderSiteNav();
   syncMainNav();
-  main.classList.toggle('!p-0', state.view === 'site-home');
+  main.classList.toggle('!p-0', state.view === 'site-home' || state.view === 'studio');
   const topBtn = document.getElementById('topBtn');
   if (topBtn) topBtn.classList.toggle('hidden', !state.view.startsWith('site-'));
 
@@ -752,11 +752,17 @@ function render() {
     if (titleEl) titleEl.textContent = 'Consultancy Services';
     if (subEl) subEl.textContent = 'Manage your architectural services and client quote requests';
     main.innerHTML = renderServices();
+  } else if (state.view === 'studio') {
+    if (titleEl) titleEl.textContent = '3D Studio';
+    if (subEl) subEl.textContent = 'Acacia 3D architectural modelling workspace';
+    if (!main.querySelector('#studioFrame')) {
+      main.innerHTML = '<iframe id="studioFrame" src="studio.html" title="Acacia 3D Architectural Studio" class="block w-full border-0 bg-white" style="height: calc(100vh - 4rem)"></iframe>';
+    }
   } else if (state.view.startsWith('site-')) {
     renderSiteView(main, titleEl, subEl);
   }
   // footer on every page (website pages already include their own)
-  if (!state.view.startsWith('site-')) main.insertAdjacentHTML('beforeend', siteFooter());
+  if (!state.view.startsWith('site-') && state.view !== 'studio') main.insertAdjacentHTML('beforeend', siteFooter());
 }
 
 /* ====================================================================== */
@@ -895,7 +901,7 @@ function renderSiteNav() {
 function syncMainNav() {
   const activeCls = 'bg-blueprint-600 text-white shadow-sm';
   const inactiveCls = 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
-  const map = { 'nav-dashboard': 'dashboard', 'nav-home': 'site-home', 'nav-gallery': 'site-gallery', 'nav-services': 'services' };
+  const map = { 'nav-dashboard': 'dashboard', 'nav-home': 'site-home', 'nav-gallery': 'site-gallery', 'nav-studio': 'studio', 'nav-services': 'services' };
   Object.keys(map).forEach(id => {
     const el = document.getElementById(id);
     if (el) el.className = `w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${state.view === map[id] ? activeCls : inactiveCls}`;
@@ -1492,7 +1498,7 @@ function init() {
   applyTheme(state.theme);
   applyFont(state.font, false);
   const hash = (location.hash || '').replace('#', '');
-  if (SITE_VIEWS.indexOf(hash) > -1 || ['dashboard', 'services'].indexOf(hash) > -1) state.view = hash;
+  if (SITE_VIEWS.indexOf(hash) > -1 || ['dashboard', 'services', 'studio'].indexOf(hash) > -1) state.view = hash;
   render();
 }
 
