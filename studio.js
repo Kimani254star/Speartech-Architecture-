@@ -195,12 +195,16 @@
       activeLayerId: 'Layer0',
       activeMatId: 'Color_000',
       hiddenLine: false,
-      realistic: true,
-      showEdges: false,
-      showAxes: true,
-      showGrid: false,
+      realistic: false,
+      showEdges: true,
+      showAxes: false,
+      showGrid: true,
       shadows: true,
+      visualStyle: 'cad',      // cad = Shaded with Edges (default) | shaded | realistic | hidden
+      showCallouts: true,
+      showCube: true,
     };
+    const isFlat = () => state.visualStyle === 'cad' || state.visualStyle === 'shaded';
 
     const history = [JSON.stringify(state.objects)];
     let historyIdx = 0;
@@ -359,24 +363,26 @@
       const real = isReal();
       sky.visible = real;
       groundMesh.visible = real;
-      scene.background = real ? null : new THREE.Color(0xffffff);
+      scene.background = real ? null : new THREE.Color(0x1a212d);
       scene.fog = real ? new THREE.Fog(HAZE, 90, 260) : null;
       scene.environment = real && envRT ? envRT.texture : null;
       scene.environmentIntensity = 0.55;
       renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
       renderer.toneMappingExposure = 0.85;
-      ambient.intensity = real ? 0 : 0.72;
-      hemi.intensity = real ? 0.55 : 0;
-      sun.intensity = real ? 2.6 : 1.05;
+      ambient.intensity = real ? 0 : 0.62;
+      hemi.color.set(real ? 0xbcd8ff : 0xdbe8ff); hemi.groundColor.set(real ? 0x6b7a4a : 0x2c3850);
+      hemi.intensity = real ? 0.55 : 0.55;
+      sun.intensity = real ? 2.6 : 1.0;
       const b = document.getElementById('btn-real');
-      if (b) b.className = `px-2.5 py-0.5 text-[11px] font-semibold border rounded-sm mr-2 ${state.realistic !== false ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white/80 hover:bg-white text-slate-800 border-slate-400'}`;
+      if (b) b.className = `px-2.5 py-0.5 text-[11px] font-semibold border rounded-sm mr-2 ${state.visualStyle === 'realistic' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white/80 hover:bg-white text-slate-800 border-slate-400'}`;
     }
 
     const axesHelper = new THREE.AxesHelper(10);
     scene.add(axesHelper);
 
-    const gridHelper = new THREE.GridHelper(40, 40, 0x64748b, 0xcbd5e1);
-    gridHelper.visible = false;
+    const gridHelper = new THREE.GridHelper(200, 100, 0x3b5578, 0x273650);
+    gridHelper.position.y = -0.04;
+    gridHelper.visible = true;
     scene.add(gridHelper);
 
     const modelGroup = new THREE.Group();
@@ -623,14 +629,14 @@
 
     // Window: frame + sill + mullions + translucent glazing. Local +Z is the outward face.
     function buildWindowGroup(w, h, opts = {}) {
-      const { ghost = false, selected = false, hidden = false } = opts;
+      const { ghost = false, selected = false, hidden = false, edges = false } = opts;
       const g = new THREE.Group();
       const frameMat = ghost ? ghostMat() : new THREE.MeshStandardMaterial({
         color: hidden ? 0xffffff : 0xf1f5f9, roughness: 0.5,
         emissive: selected ? 0x1d4ed8 : 0x000000, emissiveIntensity: selected ? 0.35 : 0,
       });
       const glassMat = ghost ? ghostMat() : new THREE.MeshStandardMaterial({
-        color: hidden ? 0xe0f2fe : 0x7fb7d9, transparent: true, opacity: 0.45,
+        color: hidden ? 0xe0f2fe : (edges ? 0x5aa0c0 : 0x7fb7d9), transparent: true, opacity: edges ? 0.62 : 0.45,
         roughness: 0.08, metalness: 0.5, depthWrite: false,
       });
       const f = 0.07, depth = 0.14;
@@ -639,6 +645,7 @@
         m.position.set(x, y, z);
         m.castShadow = shadow && !ghost;
         m.receiveShadow = !ghost;
+        if (edges && shadow && !ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x0a0f18 })));
         g.add(m);
       };
       add(frameMat, w, f, depth, 0, h / 2 - f / 2, 0);
@@ -1066,7 +1073,7 @@
       const LAYERS = 12;
       const mat = new THREE.MeshStandardMaterial({
         map: tex, alphaTest: 0.5, side: THREE.DoubleSide,
-        color: selected ? 0x2563eb : 0x1e293b, roughness: 0.45, metalness: 0.15,
+        color: selected ? 0x38bdf8 : (isReal() ? 0x1e293b : 0xe8eef6), roughness: 0.45, metalness: 0.15,
       });
       const geom = new THREE.PlaneGeometry(w, h);
       const inner = new THREE.Group();
@@ -1096,6 +1103,10 @@
       sun.castShadow = state.shadows;
 
       const layerVis = Object.fromEntries(state.layers.map(l => [l.id, l.visible]));
+      const flat = isFlat();
+      const edgeCol = (id) => id === selectedId ? 0x38bdf8 : (isReal() ? 0x0f172a : 0x0a0f18);
+      const faceColor = (def) => state.hiddenLine ? 0xf8fafc : (flat ? new THREE.Color(def.hex).lerp(new THREE.Color(0xffffff), 0.22) : 0xffffff);
+      const useTex = !state.hiddenLine && !flat;
 
       for (const obj of state.objects) {
         if (layerVis[obj.layerId] === false) continue;
@@ -1105,7 +1116,7 @@
             new THREE.Vector3(...obj.a),
             new THREE.Vector3(...obj.b),
           ]);
-          const mat = new THREE.LineBasicMaterial({ color: obj.id === selectedId ? 0x2563eb : 0x0f172a });
+          const mat = new THREE.LineBasicMaterial({ color: obj.id === selectedId ? 0x38bdf8 : (isReal() ? 0x0f172a : 0xe5edf7) });
           const line = new THREE.Line(geom, mat);
           line.userData.id = obj.id;
           modelGroup.add(line);
@@ -1113,7 +1124,7 @@
         }
 
         if (obj.kind === 'window' || obj.kind === 'door') {
-          const wg = (obj.kind === 'door' ? buildDoorGroup : buildWindowGroup)(obj.w, obj.h, { selected: obj.id === selectedId, hidden: state.hiddenLine });
+          const wg = (obj.kind === 'door' ? buildDoorGroup : buildWindowGroup)(obj.w, obj.h, { selected: obj.id === selectedId, hidden: state.hiddenLine, edges: state.showEdges });
           wg.position.set(obj.x, obj.y, obj.z);
           wg.rotation.y = obj.rot || 0;
           wg.userData.id = obj.id;
@@ -1133,9 +1144,9 @@
           const rgeom = makeRoofGeometry(obj);
           const rdef = getMatDef(obj.matId);
           const rmat = new THREE.MeshStandardMaterial({
-            color: state.hiddenLine ? 0xf8fafc : 0xffffff,
-            map: state.hiddenLine ? null : rdef.texture,
-            bumpMap: state.hiddenLine ? null : rdef.bump, bumpScale: 2,
+            color: faceColor(rdef),
+            map: useTex ? rdef.texture : null,
+            bumpMap: useTex ? rdef.bump : null, bumpScale: 2,
             ...pbrFor(rdef.id, 0.85),
             emissive: obj.id === selectedId ? 0x1d4ed8 : 0x000000,
             emissiveIntensity: obj.id === selectedId ? 0.18 : 0,
@@ -1149,7 +1160,7 @@
           if (state.showEdges) {
             rmesh.add(new THREE.LineSegments(
               new THREE.EdgesGeometry(rgeom),
-              new THREE.LineBasicMaterial({ color: obj.id === selectedId ? 0x2563eb : 0x0f172a })
+              new THREE.LineBasicMaterial({ color: edgeCol(obj.id) })
             ));
           }
           modelGroup.add(rmesh);
@@ -1159,9 +1170,9 @@
         const geom = obj.kind === 'wall' ? makeWallGeometry(obj) : new THREE.BoxGeometry(obj.w, obj.h, obj.d);
         const mdef = getMatDef(obj.matId);
         const mat = new THREE.MeshStandardMaterial({
-          color: state.hiddenLine ? 0xf8fafc : 0xffffff,
-          map: state.hiddenLine ? null : mdef.texture,
-          bumpMap: state.hiddenLine ? null : mdef.bump, bumpScale: 2,
+          color: faceColor(mdef),
+          map: useTex ? mdef.texture : null,
+          bumpMap: useTex ? mdef.bump : null, bumpScale: 2,
           ...pbrFor(mdef.id, 0.8),
           emissive: obj.id === selectedId ? 0x1d4ed8 : 0x000000,
           emissiveIntensity: obj.id === selectedId ? 0.18 : 0,
@@ -1175,12 +1186,13 @@
 
         if (state.showEdges) {
           const edges = new THREE.EdgesGeometry(geom);
-          const edgeMat = new THREE.LineBasicMaterial({ color: obj.id === selectedId ? 0x2563eb : 0x0f172a });
+          const edgeMat = new THREE.LineBasicMaterial({ color: edgeCol(obj.id) });
           mesh.add(new THREE.LineSegments(edges, edgeMat));
         }
         modelGroup.add(mesh);
       }
       updateEntityInfo();
+      if (typeof cadSceneChanged === 'function') cadSceneChanged();
     }
 
     function renderMaterials() {
@@ -1270,6 +1282,7 @@
       };
       document.getElementById('status-prompt').textContent =
         prompts[t] || `Active tool: ${t.toUpperCase()} — Type a value in Distance and press Enter.`;
+      if (typeof cadToolChanged === 'function') cadToolChanged(t);
     }
 
     function updatePointer(e) {
@@ -1495,14 +1508,16 @@
       view: [
         ['3D View (3)', () => setViewMode('3d')],
         ['2D Plan View (2)', () => setViewMode('2d')],
-        ['Realistic Rendering', () => { state.realistic = true; state.hiddenLine = false; rebuildScene(); }],
-        ['Flat Shading (classic)', () => { state.realistic = false; rebuildScene(); }],
-        ['Shaded with Textures', () => { state.hiddenLine = false; rebuildScene(); }],
-        ['Hidden Line', () => { state.hiddenLine = true; rebuildScene(); }],
+        ['Shaded with Edges (default)', () => applyVisualStyle('cad')],
+        ['Shaded', () => applyVisualStyle('shaded')],
+        ['Realistic Rendering', () => applyVisualStyle('realistic')],
+        ['Hidden Line', () => applyVisualStyle('hidden')],
+        ['SW Isometric', () => setViewPreset('SW Isometric')],
+        ['Toggle Callouts', () => cadToggle('callouts')],
         ['Toggle Axes', () => { state.showAxes = !state.showAxes; document.getElementById('chk-axes').checked = state.showAxes; rebuildScene(); }],
       ],
       camera: [
-        ['Zoom Extents', () => { goto3d(); camera.position.set(...SCENES_CAM[0].pos); controls.target.set(...SCENES_CAM[0].target); controls.update(); }],
+        ['Zoom Extents', () => zoomExtents()],
         ['Orbit', () => setTool('orbit')],
         ['Pan', () => setTool('pan')],
       ],
@@ -1632,6 +1647,7 @@
         document.querySelectorAll('.style-card').forEach(c => c.className = 'style-card border border-slate-400 bg-white p-1 text-[10px] hover:border-blue-500 rounded-sm');
         card.className = 'style-card border-2 border-blue-600 bg-white p-1 text-[10px] rounded-sm';
         const mode = card.dataset.style;
+        if (typeof applyVisualStyle === 'function') { applyVisualStyle(mode === 'default' ? 'cad' : mode === 'noedges' ? 'shaded' : 'hidden'); return; }
         if (mode === 'default') {
           state.hiddenLine = false;
           state.showEdges = true;
@@ -1755,15 +1771,14 @@
 
     // Scene tabs
     function bindSceneTabs() {
-      document.querySelectorAll('#scene-tabs .scene-tab').forEach(tab => {
+      document.querySelectorAll('#scene-tabs .scene-tab[data-scene]').forEach(tab => {
         tab.onclick = () => {
-          document.querySelectorAll('#scene-tabs .scene-tab').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('#scene-tabs .scene-tab[data-scene]').forEach(t => t.classList.remove('active'));
           tab.classList.add('active');
           const idx = Number(tab.dataset.scene) || 0;
           const cam = SCENES_CAM[idx % SCENES_CAM.length];
           goto3d();
-          camera.position.set(...cam.pos);
-          controls.target.set(...cam.target);
+          placeCam(cam);
           controls.update();
           document.getElementById('status-prompt').textContent = `Switched to scene: ${tab.textContent}`;
         };
@@ -1773,9 +1788,9 @@
     document.getElementById('btn-add-scene').onclick = () => {
       const tabsWrap = document.getElementById('scene-tabs');
       const addBtn = document.getElementById('btn-add-scene');
-      const idx = tabsWrap.querySelectorAll('.scene-tab').length;
+      const idx = tabsWrap.querySelectorAll('.scene-tab[data-scene]').length;
       goto3d();
-      SCENES_CAM.push({ pos: [...camera.position], target: [...controls.target] });
+      SCENES_CAM.push(camToBase());
       const tab = document.createElement('div');
       tab.className = 'scene-tab';
       tab.dataset.scene = String(idx);
@@ -1877,7 +1892,7 @@
     syncViewButtons();
 
     const btnReal = document.getElementById('btn-real');
-    if (btnReal) btnReal.onclick = () => { state.realistic = state.realistic === false; state.hiddenLine = false; rebuildScene(); };
+    if (btnReal) btnReal.onclick = () => applyVisualStyle(state.visualStyle === 'realistic' ? 'cad' : 'realistic');
     updateSky();
 
     // Font picker inside the studio (mirrors the app-wide font list)
@@ -1950,14 +1965,488 @@
     }
     applyToolIcons();
 
+    // =====================================================================
+    //  AutoCAD-style workspace: ViewCube, callouts, command line, visual styles
+    // =====================================================================
+    var cadReady = false;
+    var cadLastTool = null;
+    const CAD_FOV = 30;     // narrow lens = the near-isometric look of CAD views
+    const STYLE_LABEL = { cad: 'Shaded with Edges', shaded: 'Shaded', realistic: 'Realistic', hidden: 'Hidden' };
+    const STYLE_DESC = {
+      cad: 'AutoCAD look: flat shaded solids with crisp dark edges on a navy grid.',
+      shaded: 'Flat shaded solids, no edge lines.',
+      realistic: 'Sky, reflections, textures and soft shadows.',
+      hidden: 'Hidden-line view: white faces with black edges.',
+    };
+    const VIEW_PRESETS = {
+      'SW Isometric': [-1, 1, 1], 'SE Isometric': [1, 1, 1], 'NE Isometric': [1, 1, -1], 'NW Isometric': [-1, 1, -1],
+      'Top': [0, 1, 0.0001], 'Bottom': [0, -1, 0.0001], 'Front': [0, 0, 1], 'Back': [0, 0, -1], 'Left': [-1, 0, 0], 'Right': [1, 0, 0],
+    };
+    let curViewName = 'SW Isometric';
+    let cadItems = [];
+    const cadHidden = new Set();
+    let cadFrameN = 0;
+    let cadTweenState = null;
+    let cadLastVM = '3d';
+    const cadEls = {};
+    const cmdLines = [];
+    const _ray = new THREE.Raycaster();
+
+    // ---- camera helpers (scene tabs were authored for a 45° lens) ----
+    const fovK = () => Math.tan(45 * Math.PI / 360) / Math.tan(perspCam.fov * Math.PI / 360);
+    function placeCam(cam) {
+      const t = new THREE.Vector3(...cam.target);
+      const p = new THREE.Vector3(...cam.pos).sub(t).multiplyScalar(fovK()).add(t);
+      perspCam.position.copy(p);
+      controls.target.copy(t);
+      curViewName = 'Custom View';
+      cadUpdateLabels();
+    }
+    function camToBase() {
+      const t = controls.target.clone();
+      const p = perspCam.position.clone().sub(t).divideScalar(fovK()).add(t);
+      return { pos: [p.x, p.y, p.z], target: [t.x, t.y, t.z] };
+    }
+    function sceneBounds() {
+      const box = new THREE.Box3();
+      modelGroup.children.forEach(c => box.expandByObject(c));
+      if (box.isEmpty()) box.set(new THREE.Vector3(-8, 0, -8), new THREE.Vector3(8, 6, 8));
+      return box;
+    }
+    function startTween(pos, tgt, instant) {
+      if (instant) { perspCam.position.copy(pos); controls.target.copy(tgt); controls.update(); cadTweenState = null; return; }
+      const c0 = controls.target.clone();
+      const o0 = perspCam.position.clone().sub(c0), o1 = pos.clone().sub(tgt);
+      cadTweenState = { t0: performance.now(), dur: 480, c0, c1: tgt.clone(), l0: o0.length(), l1: o1.length(),
+        n0: o0.clone().normalize(), n1: o1.clone().normalize() };
+    }
+    function cadTween() {
+      const s = cadTweenState;
+      if (!s) return;
+      let k = Math.min(1, (performance.now() - s.t0) / s.dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      const q = new THREE.Quaternion().setFromUnitVectors(s.n0, s.n1);
+      const qk = new THREE.Quaternion().slerp(q, e);
+      const dir = s.n0.clone().applyQuaternion(qk);
+      const len = s.l0 + (s.l1 - s.l0) * e;
+      const c = new THREE.Vector3().lerpVectors(s.c0, s.c1, e);
+      perspCam.position.copy(c).addScaledVector(dir, len);
+      controls.target.copy(c);
+      if (k >= 1) cadTweenState = null;
+    }
+    function fitDistance() {
+      const box = sceneBounds();
+      const c = box.getCenter(new THREE.Vector3());
+      const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 5);
+      return { c, dist: r / Math.sin(perspCam.fov * Math.PI / 360) };
+    }
+    function setViewPreset(name, instant) {
+      const v = VIEW_PRESETS[name];
+      if (!v) return false;
+      if (viewMode === '2d') setViewMode('3d');
+      curViewName = name;
+      const { c, dist } = fitDistance();
+      startTween(c.clone().addScaledVector(new THREE.Vector3(...v).normalize(), dist), c, instant);
+      document.querySelectorAll('#scene-tabs .scene-tab[data-scene]').forEach(t => t.classList.remove('active'));
+      cadUpdateLabels();
+      return true;
+    }
+    function zoomExtents() {
+      if (viewMode === '2d') {
+        const c = sceneBounds().getCenter(new THREE.Vector3());
+        controls.target.set(c.x, 0, c.z);
+        orthoCam.position.set(c.x, 150, c.z + 0.001);
+        orthoCam.zoom = 1; orthoCam.updateProjectionMatrix(); controls.update();
+        return;
+      }
+      const { c, dist } = fitDistance();
+      const dir = perspCam.position.clone().sub(controls.target).normalize();
+      startTween(c.clone().addScaledVector(dir, dist), c, false);
+    }
+
+    // ---- visual styles ----
+    function applyVisualStyle(name, silent) {
+      if (!STYLE_LABEL[name]) return;
+      state.visualStyle = name;
+      state.hiddenLine = name === 'hidden';
+      state.realistic = name === 'realistic';
+      state.showEdges = name === 'cad' || name === 'hidden';
+      state.showGrid = name !== 'realistic';
+      rebuildScene();
+      cadSyncUI();
+      if (!silent) cmdLog(`Command: VISUALSTYLES  ${STYLE_LABEL[name].toUpperCase()}`);
+    }
+    function cadToggle(k) {
+      if (k === 'callouts') state.showCallouts = !state.showCallouts;
+      else if (k === 'cube') state.showCube = !state.showCube;
+      else if (k === 'grid') state.showGrid = !state.showGrid;
+      else if (k === 'edges') state.showEdges = !state.showEdges;
+      else if (k === 'shadows') state.shadows = !state.shadows;
+      else if (k === 'axes') state.showAxes = !state.showAxes;
+      rebuildScene();
+      cadSyncUI();
+    }
+
+    // ---- command line ----
+    function cmdLog(t) {
+      cmdLines.push(t);
+      while (cmdLines.length > 40) cmdLines.shift();
+      const h = document.getElementById('cmd-hist');
+      if (!h) return;
+      const last = cmdLines.slice(-2);
+      h.children[0].textContent = last.length > 1 ? last[0] : '';
+      h.children[1].textContent = last[last.length - 1] || '';
+    }
+    const CMD_TOOLS = { ORBIT: 'orbit', '3DORBIT': 'orbit', PAN: 'pan', LINE: 'line', L: 'line', RECT: 'rect', RECTANG: 'rect', REC: 'rect',
+      CIRCLE: 'circle', C: 'circle', ARC: 'arc', POLYGON: 'polygon', WALL: 'wall', WINDOW: 'window', DOOR: 'door', ROOF: 'roof',
+      PRESSPULL: 'push', PUSHPULL: 'push', EXTRUDE: 'push', MOVE: 'move', M: 'move', ROTATE: 'rotate', SCALE: 'scale', OFFSET: 'offset',
+      ERASE: 'erase', E: 'erase', SELECT: 'select', MEASURE: 'tape', DIST: 'tape', DIMENSION: 'dimension', DIM: 'dimension', TEXT: 'text',
+      PAINT: 'paint', WALK: 'walk', SECTION: 'section' };
+    function runCommand(raw) {
+      const txt = raw.trim();
+      if (!txt) return;
+      cmdLog('Command: ' + txt);
+      const parts = txt.toUpperCase().split(/\s+/);
+      const c = parts[0], a = parts.slice(1).join(' ');
+      if (CMD_TOOLS[c]) { setTool(CMD_TOOLS[c]); return; }
+      switch (c) {
+        case 'ZOOM': case 'Z':
+          if (!a || ['E', 'EXTENTS', 'A', 'ALL'].includes(a)) zoomExtents(); else cmdLog('ZOOM: use  ZOOM E  to zoom to extents.');
+          break;
+        case 'REGEN': case 'RE': rebuildScene(); cmdLog('Regenerating model.'); break;
+        case 'UNDO': case 'U': undo(); break;
+        case 'REDO': redo(); break;
+        case 'RENDER': openRenderModal(); break;
+        case 'PLAN': setViewMode('2d'); break;
+        case '3D': setViewMode('3d'); break;
+        case 'GRID': cadToggle('grid'); break;
+        case 'LEADER': case 'CALLOUTS': cadToggle('callouts'); break;
+        case 'VISUALSTYLES': case 'VSCURRENT': {
+          const m = { '': null, 'SHADED WITH EDGES': 'cad', EDGES: 'cad', CAD: 'cad', SHADED: 'shaded', REALISTIC: 'realistic', HIDDEN: 'hidden' }[a];
+          if (m) applyVisualStyle(m, true); else cmdLog('VISUALSTYLES options: SHADED WITH EDGES, SHADED, REALISTIC, HIDDEN');
+          break;
+        }
+        case 'VIEW': case 'VIEWPRESET': {
+          const key = Object.keys(VIEW_PRESETS).find(k => k.toUpperCase() === a || k.toUpperCase().startsWith(a + ' ') || (a.length === 2 && k.toUpperCase().startsWith(a + ' ')));
+          if (a && key) setViewPreset(key); else cmdLog('VIEW options: SW, SE, NE, NW, TOP, BOTTOM, FRONT, BACK, LEFT, RIGHT');
+          break;
+        }
+        case 'HELP': case '?':
+          cmdLog('Commands: 3DORBIT PAN ZOOM E · WALL WINDOW DOOR ROOF · LINE RECT CIRCLE · PRESSPULL MOVE ERASE · VISUALSTYLES · VIEW SW · RENDER · UNDO');
+          break;
+        default: cmdLog(`Unknown command "${c}". Type HELP for a list.`);
+      }
+    }
+    function cadToolChanged(t) {
+      if (!cadReady) return;
+      if (t !== cadLastTool) {
+        cadLastTool = t;
+        const nm = { orbit: '3DORBIT', push: 'PRESSPULL', rect: 'RECTANG', tape: 'MEASUREGEOM' }[t] || t.toUpperCase();
+        cmdLog('Command: _' + nm);
+      }
+      document.querySelectorAll('#cad-nav button[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === t));
+    }
+
+    // ---- callouts (leader labels like the AutoCAD reference) ----
+    function cadSceneChanged() {
+      if (!cadReady) return;
+      const layerVis = Object.fromEntries(state.layers.map(l => [l.id, l.visible]));
+      const by = new Map();
+      for (const o of state.objects) {
+        if (o.kind === 'line' || o.kind === 'text' || o.x == null) continue;
+        if (layerVis[o.layerId] === false) continue;
+        const key = String(o.name || o.kind).replace(/\s*\d+$/, '').trim().toUpperCase();
+        const vol = (o.w || 0.3) * (o.h || 0.3) * (o.d || 0.3);
+        const pri = ['window', 'door', 'roof', 'wall'].includes(o.kind) ? 1e6 + vol : vol;
+        const ay = (o.kind === 'window' || o.kind === 'door') ? o.y : (o.kind === 'roof' ? o.y + 0.8 : o.y + (o.h || 0) / 2);
+        const cur = by.get(key);
+        if (!cur || pri > cur.pri) by.set(key, { label: key, anchor: new THREE.Vector3(o.x, ay, o.z), pri });
+      }
+      cadItems = [...by.values()].sort((a, b) => b.pri - a.pri).slice(0, 9);
+      cadFrameN = 0;
+    }
+    function wrapLabel(t) {
+      if (t.length <= 13 || !t.includes(' ')) return [t];
+      const w = t.split(' ');
+      let best = 1, diff = 1e9;
+      for (let i = 1; i < w.length; i++) {
+        const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length);
+        if (d < diff) { diff = d; best = i; }
+      }
+      return [w.slice(0, best).join(' '), w.slice(best).join(' ')];
+    }
+    function recomputeOcclusion() {
+      cadHidden.clear();
+      if (viewMode !== '3d') return;
+      const cp = camera.position;
+      for (const it of cadItems) {
+        const d = it.anchor.clone().sub(cp);
+        const dist = d.length();
+        _ray.set(cp, d.normalize());
+        _ray.far = dist;
+        const hits = _ray.intersectObjects(modelGroup.children, true).filter(h => h.object.isMesh);
+        if (hits.length && hits[0].distance < dist - 0.45) cadHidden.add(it.label);
+      }
+    }
+    const TXT_ATTR = 'font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#ffffff" stroke="#141a24" stroke-width="3" stroke-linejoin="round" paint-order="stroke" letter-spacing="0.4"';
+    function calloutsSVG(W, H) {
+      if (cadFrameN % 20 === 0) recomputeOcclusion();
+      const pts = [];
+      for (const it of cadItems) {
+        if (cadHidden.has(it.label)) continue;
+        const v = it.anchor.clone().project(camera);
+        if (v.z > 1 || v.z < -1) continue;
+        const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
+        if (x < 8 || x > W - 8 || y < 8 || y > H - 8) continue;
+        pts.push({ it, x, y, lines: wrapLabel(it.label) });
+      }
+      const left = pts.filter(p => p.x < W / 2).sort((a, b) => a.y - b.y);
+      const right = pts.filter(p => p.x >= W / 2).sort((a, b) => a.y - b.y);
+      const place = (arr, minY) => {
+        let y0 = minY;
+        for (const p of arr) { p.ly = Math.max(p.y, y0); y0 = p.ly + p.lines.length * 15 + 20; }
+        let lim = H - 40;
+        for (let i = arr.length - 1; i >= 0; i--) { arr[i].ly = Math.min(arr[i].ly, lim); lim = arr[i].ly - arr[i].lines.length * 15 - 20; }
+      };
+      place(left, 44); place(right, 150);
+      let out = '<defs><marker id="cadarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#ffffff"/></marker></defs>';
+      const draw = (p, isLeft) => {
+        const tw = Math.max(...p.lines.map(l => l.length)) * 8.6;
+        const tx = isLeft ? 20 : W - 74;
+        const anchor = isLeft ? 'start' : 'end';
+        const sx = isLeft ? tx + tw + 8 : tx - tw - 8;
+        out += `<line x1="${sx}" y1="${p.ly}" x2="${p.x}" y2="${p.y}" stroke="#141a24" stroke-opacity=".55" stroke-width="3.2"/>`;
+        out += `<line x1="${sx}" y1="${p.ly}" x2="${p.x}" y2="${p.y}" stroke="#ffffff" stroke-width="1.3" marker-end="url(#cadarr)"/>`;
+        p.lines.forEach((l, i) => {
+          const ty = p.ly + 4.5 + (i - (p.lines.length - 1) / 2) * 15;
+          out += `<text x="${tx}" y="${ty}" text-anchor="${anchor}" ${TXT_ATTR}>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
+        });
+      };
+      left.forEach(p => draw(p, true));
+      right.forEach(p => draw(p, false));
+      return out;
+    }
+    function updateCallouts() {
+      const svg = cadEls.callouts;
+      if (!svg) return;
+      if (!state.showCallouts || viewMode !== '3d' || !cadItems.length) {
+        if (svg.dataset.empty !== '1') { svg.innerHTML = ''; svg.dataset.empty = '1'; }
+        return;
+      }
+      svg.dataset.empty = '0';
+      svg.innerHTML = calloutsSVG(wrap.clientWidth, wrap.clientHeight);
+    }
+
+    // ---- ViewCube + UCS icon ----
+    function updateCube() {
+      if (!cadEls.vcube || !state.showCube || viewMode !== '3d') return;
+      const m = camera.matrixWorldInverse.elements;
+      cadEls.vcube.style.transform = `matrix3d(${m[0]},${-m[1]},${m[2]},0,${-m[4]},${m[5]},${-m[6]},0,${m[8]},${-m[9]},${m[10]},0,0,0,0,1)`;
+    }
+    function updateUcs() {
+      const svg = cadEls.ucs;
+      if (!svg) return;
+      const e = camera.matrixWorldInverse.elements;
+      const proj = (x, y, z) => [e[0] * x + e[4] * y + e[8] * z, -(e[1] * x + e[5] * y + e[9] * z)];
+      const ax = [['X', [1, 0, 0], '#ef4444'], ['Y', [0, 0, -1], '#22c55e'], ['Z', [0, 1, 0], '#3b82f6']];
+      const cx = 30, cy = 58, L = 34;
+      let out = '';
+      for (const [n, v, col] of ax) {
+        const [px, py] = proj(...v);
+        const x2 = cx + px * L, y2 = cy + py * L;
+        out += `<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+        out += `<text x="${x2 + px * 8 - 4}" y="${y2 + py * 8 + 4}" fill="${col}" font-size="11" font-weight="700" font-family="Inter,Arial,sans-serif">${n}</text>`;
+      }
+      svg.innerHTML = out;
+    }
+
+    // ---- labels, toggles, UI sync ----
+    function cadUpdateLabels() {
+      const l = document.getElementById('cad-vlabel');
+      if (!l) return;
+      const view = viewMode === '2d' ? 'Top' : curViewName;
+      const sty = viewMode === '2d' ? '2D Plan' : STYLE_LABEL[state.visualStyle];
+      l.querySelector('[data-m=view]').textContent = `[${view}]`;
+      l.querySelector('[data-m=style]').textContent = `[${sty}]`;
+      const vs = document.getElementById('cad-view-select');
+      if (vs) vs.value = VIEW_PRESETS[curViewName] ? curViewName : 'Custom View';
+    }
+    function cadSyncUI() {
+      cadUpdateLabels();
+      const ss = document.getElementById('cad-style-select'); if (ss) ss.value = state.visualStyle;
+      document.querySelectorAll('#cad-row [data-cad]').forEach(b => {
+        b.classList.toggle('on', b.dataset.cad === 'callouts' ? state.showCallouts : state.showCube);
+      });
+      const tg = { grid: state.showGrid, edges: state.showEdges, shadows: state.shadows, axes: state.showAxes, callouts: state.showCallouts, model: true };
+      document.querySelectorAll('#cad-toggles [data-tg]').forEach(b => b.classList.toggle('on', !!tg[b.dataset.tg]));
+      document.querySelectorAll('#cad-layout-tabs [data-lay]').forEach(b => {
+        b.classList.toggle('active', (b.dataset.lay === 'model') === (viewMode === '3d') && b.dataset.lay !== 'layout2');
+      });
+      if (cadEls.cubeWrap) cadEls.cubeWrap.style.display = (state.showCube && viewMode === '3d') ? '' : 'none';
+      const cmap = { default: 'cad', noedges: 'shaded', hidden: 'hidden' };
+      document.querySelectorAll('.style-card').forEach(c => {
+        const on = cmap[c.dataset.style] === state.visualStyle;
+        c.className = on ? 'style-card border-2 border-blue-600 bg-white p-1 text-[10px] rounded-sm'
+                         : 'style-card border border-slate-400 bg-white p-1 text-[10px] hover:border-blue-500 rounded-sm';
+      });
+      const an = document.getElementById('style-active-name'), ad = document.getElementById('style-active-desc');
+      if (an) an.textContent = STYLE_LABEL[state.visualStyle];
+      if (ad) ad.textContent = STYLE_DESC[state.visualStyle];
+      const ce = document.getElementById('chk-edges'), cg = document.getElementById('chk-grid'), ca = document.getElementById('chk-axes');
+      if (ce) ce.checked = state.showEdges; if (cg) cg.checked = state.showGrid; if (ca) ca.checked = state.showAxes;
+      syncViewButtons();
+    }
+    function cadFrame() {
+      if (!cadReady) return;
+      cadFrameN++;
+      if (viewMode !== cadLastVM) { cadLastVM = viewMode; cadSyncUI(); }
+      updateCube();
+      updateUcs();
+      updateCallouts();
+    }
+    function cadPopup(items, anchorEl) {
+      dropdown.innerHTML = '';
+      items.forEach(([label, fn]) => {
+        const row = document.createElement('div');
+        row.className = 'dropdown-item';
+        row.textContent = label;
+        row.onclick = () => { fn(); dropdown.classList.add('hidden'); };
+        dropdown.appendChild(row);
+      });
+      const r = anchorEl.getBoundingClientRect();
+      dropdown.style.left = `${r.left}px`;
+      dropdown.style.top = `${r.bottom + 2}px`;
+      dropdown.classList.remove('hidden');
+    }
+    const TAB_ROWS = {
+      Home: ['rrow-1', 'rrow-2', 'rrow-cad'], Solid: ['rrow-2'], Surface: ['rrow-2'], Mesh: ['rrow-2'],
+      Visualize: ['rrow-1', 'rrow-cad'], Annotate: ['rrow-2', 'rrow-cad'], View: ['rrow-1', 'rrow-cad'], Manage: ['rrow-1'],
+    };
+    function setRibbonTab(name) {
+      document.querySelectorAll('#cad-tabs .rtab').forEach(t => t.classList.toggle('active', t.dataset.rtab === name));
+      ['rrow-1', 'rrow-2', 'rrow-cad'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = TAB_ROWS[name].includes(id) ? '' : 'none';
+      });
+    }
+    function saveViewportPNG() {
+      renderer.render(scene, camera);
+      const src = renderer.domElement;
+      const out = document.createElement('canvas');
+      out.width = src.width; out.height = src.height;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(src, 0, 0);
+      const finish = () => { const a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = 'archstudio_view.png'; a.click(); };
+      if (!state.showCallouts || viewMode !== '3d') { finish(); return; }
+      const W = wrap.clientWidth, H = wrap.clientHeight;
+      const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${calloutsSVG(W, H)}</svg>`;
+      const img = new Image();
+      img.onload = () => { ctx.drawImage(img, 0, 0, out.width, out.height); finish(); };
+      img.onerror = finish;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    }
+
+    function cadInit() {
+      perspCam.fov = CAD_FOV;
+      perspCam.updateProjectionMatrix();
+
+      // overlay on the viewport
+      const ov = document.createElement('div');
+      ov.id = 'cad-overlay';
+      const navIcons = {
+        orbit: '<circle cx="12" cy="12" r="2.6"/><path d="M20.5 11A8.5 8.5 0 0 0 5 7.2M3.5 13A8.5 8.5 0 0 0 19 16.8"/><path d="M4 3.5v4h4M20 20.5v-4h-4"/>',
+        pan: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+        zoom: '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>',
+        extents: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6"/>',
+      };
+      const navBtn = (k, title) => `<button data-nav="${k}" title="${title}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${navIcons[k]}</svg></button>`;
+      ov.innerHTML = `
+        <div id="cad-vlabel"><span class="cv-b" data-m="min">[−]</span><span class="cv-b" data-m="view">[SW Isometric]</span><span class="cv-b" data-m="style">[Shaded with Edges]</span></div>
+        <svg id="cad-callouts" xmlns="http://www.w3.org/2000/svg"></svg>
+        <svg id="cad-ucs" xmlns="http://www.w3.org/2000/svg" style="left:12px;top:auto;bottom:12px;width:90px;height:76px"></svg>
+        <div id="vcube-wrap" title="ViewCube — click a face to look from that side">
+          <div id="vcube-scene"><div id="vcube">
+            <div class="vf" data-v="front">FRONT</div><div class="vf" data-v="back">BACK</div>
+            <div class="vf" data-v="right">RIGHT</div><div class="vf" data-v="left">LEFT</div>
+            <div class="vf" data-v="top">TOP</div><div class="vf" data-v="bottom">BOTTOM</div>
+          </div></div>
+          <div id="vcube-wcs" title="Return to SW Isometric">WCS ▾</div>
+        </div>
+        <div id="cad-nav">${navBtn('orbit', 'Orbit (O)')}${navBtn('pan', 'Pan (H)')}${navBtn('zoom', 'Zoom (Z)')}${navBtn('extents', 'Zoom Extents')}</div>`;
+      wrap.appendChild(ov);
+      cadEls.callouts = ov.querySelector('#cad-callouts');
+      cadEls.ucs = ov.querySelector('#cad-ucs');
+      cadEls.vcube = ov.querySelector('#vcube');
+      cadEls.cubeWrap = ov.querySelector('#vcube-wrap');
+
+      ov.querySelectorAll('.vf').forEach(f => f.addEventListener('click', () => {
+        setViewPreset({ front: 'Front', back: 'Back', left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' }[f.dataset.v]);
+      }));
+      ov.querySelector('#vcube-wcs').onclick = () => setViewPreset('SW Isometric');
+      ov.querySelectorAll('#cad-nav button').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.nav === 'extents') zoomExtents(); else setTool(b.dataset.nav);
+      }));
+      const vl = ov.querySelector('#cad-vlabel');
+      vl.querySelector('[data-m=min]').onclick = (e) => {
+        e.stopPropagation();
+        cadPopup([['Maximize viewport', () => document.getElementById('win-max').click()], ['Zoom Extents', zoomExtents], ['Toggle ViewCube', () => cadToggle('cube')]], e.target);
+      };
+      vl.querySelector('[data-m=view]').onclick = (e) => {
+        e.stopPropagation();
+        cadPopup([...Object.keys(VIEW_PRESETS).map(k => [k, () => setViewPreset(k)]), ['Plan (2D)', () => setViewMode('2d')]], e.target);
+      };
+      vl.querySelector('[data-m=style]').onclick = (e) => {
+        e.stopPropagation();
+        cadPopup(Object.keys(STYLE_LABEL).map(k => [STYLE_LABEL[k], () => applyVisualStyle(k)]), e.target);
+      };
+      controls.addEventListener('start', () => { if (!cadTweenState && curViewName !== 'Custom View') { curViewName = 'Custom View'; cadUpdateLabels(); } });
+
+      // ribbon tabs + custom row
+      document.querySelectorAll('#cad-tabs .rtab').forEach(t => t.addEventListener('click', () => setRibbonTab(t.dataset.rtab)));
+      setRibbonTab('Home');
+      const vs = document.getElementById('cad-view-select');
+      vs.innerHTML = Object.keys(VIEW_PRESETS).map(k => `<option>${k}</option>`).join('') + '<option>Custom View</option>';
+      vs.onchange = () => { if (VIEW_PRESETS[vs.value]) setViewPreset(vs.value); };
+      document.getElementById('cad-style-select').onchange = (e) => applyVisualStyle(e.target.value);
+      document.querySelectorAll('#cad-row [data-cad]').forEach(b => b.onclick = () => cadToggle(b.dataset.cad));
+      document.getElementById('cad-extents').onclick = zoomExtents;
+      document.getElementById('cad-save-png').onclick = saveViewportPNG;
+
+      // status bar
+      document.querySelectorAll('#cad-toggles [data-tg]').forEach(b => b.onclick = () => { if (b.dataset.tg !== 'model') cadToggle(b.dataset.tg); });
+      document.querySelectorAll('#cad-layout-tabs [data-lay]').forEach(b => b.onclick = () => {
+        if (b.dataset.lay === 'model') setViewMode('3d');
+        else if (b.dataset.lay === 'layout1') setViewMode('2d');
+        else openRenderModal();
+      });
+
+      // command line
+      const ci = document.getElementById('cmd-input');
+      ci.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') { runCommand(ci.value); ci.value = ''; }
+        else if (e.key === 'Escape') { ci.value = ''; ci.blur(); }
+      });
+      cmdLog('Autodesk ArchStudio 2026 — type HELP for the command list.');
+      cmdLog('Command: VISUALSTYLES  SHADED WITH EDGES');
+
+      cadReady = true;
+      cadSceneChanged();
+      cadSyncUI();
+    }
+
     renderMaterials();
     renderLayers();
+    cadInit();
     rebuildScene();
+    setViewPreset('SW Isometric', true);
 
     function animate() {
       requestAnimationFrame(animate);
       if (studioHidden()) return;
+      if (typeof cadTween === 'function') cadTween();
       controls.update();
       renderer.render(scene, camera);
+      if (typeof cadFrame === 'function') cadFrame();
     }
     animate();

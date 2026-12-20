@@ -197,6 +197,97 @@
     }
 #studioRoot .dropdown-item:hover { background: #2563eb; color: #fff; }
   </style>
+
+  <style id="cadTheme">
+/* ===== AutoCAD-style workspace (default) ===== */
+#studioRoot.cad { background:#1c2430; color:#d6dee8; font-size:12px; }
+#studioRoot.cad .menubar { background:#161d27; border-bottom:1px solid #2c3746; height:28px; color:#d6dee8; }
+#studioRoot.cad .menu-item:hover { background:#2f3d51; }
+#studioRoot.cad #ribbon { background:#2b3544; border-bottom:1px solid #3a4658; }
+#studioRoot.cad .ribbon-row { background:#2b3544 !important; border-bottom:1px solid #3a4658; min-height:34px; }
+#studioRoot.cad .ribbon-btn { color:#d6dee8; width:34px; height:34px; }
+#studioRoot.cad .ribbon-btn:hover { background:#3c4b60; border-color:#52647d; }
+#studioRoot.cad .ribbon-btn.active { background:#2b5da8; border-color:#4a90e2; color:#fff; }
+#studioRoot.cad .ribbon-sep { background:#4a586d; }
+#studioRoot.cad .left-palette { background:#232c38; border-right:1px solid #394558; }
+#studioRoot.cad .tool-big:hover { background:#3c4b60; border-color:#52647d; }
+#studioRoot.cad .tool-big.active { background:#2b5da8; border-color:#4a90e2; }
+#studioRoot.cad svg [stroke="#0f172a"] { stroke:#e8eef6; }
+#studioRoot.cad svg [fill="#0f172a"] { fill:#e8eef6; }
+#studioRoot.cad .scene-bar { background:#161d27; border-bottom:1px solid #2c3746; height:28px; }
+#studioRoot.cad .scene-tab { background:#232c38; border-color:#394558; color:#aeb9c8; }
+#studioRoot.cad .scene-tab.active { background:#1a212d; color:#fff; border-bottom-color:#1a212d; border-top:2px solid #3b82f6; }
+#studioRoot.cad #viewport-wrap { background:#1a212d; }
+#studioRoot.cad .tray { background:#232c38; border-left:1px solid #394558; }
+#studioRoot.cad .tray-card { background:#232c38; border-bottom:1px solid #394558; }
+#studioRoot.cad .tray-header { background:#2b3544; color:#e5ecf4; border-bottom:1px solid #3a4658; }
+#studioRoot.cad .status-bar { background:#161d27; border-top:1px solid #2c3746; color:#c3cdd9; height:28px; }
+#studioRoot.cad .dropdown-menu { background:#2b3544; border-color:#46546a; color:#e5ecf4; box-shadow:0 6px 18px rgba(0,0,0,.5); }
+#studioRoot.cad .dropdown-item:hover { background:#2b5da8; }
+#studioRoot.cad [class*="bg-white"]:not(#render-modal),
+#studioRoot.cad [class*="bg-slate-"]:not(#render-modal),
+#studioRoot.cad [class*="bg-[#"]:not(#render-modal) { background-color:#2f3a49; }
+#studioRoot.cad [class*="text-slate-"] { color:#c3cdd9; }
+#studioRoot.cad .text-blue-700 { color:#6db3ff; }
+#studioRoot.cad [class*="border-slate-"] { border-color:#46546a; }
+#studioRoot.cad input:not([type=range]):not([type=checkbox]), #studioRoot.cad select, #studioRoot.cad textarea { background-color:#1d2530 !important; color:#e5ecf4; border-color:#46546a; }
+#studioRoot.cad .style-card { color:#d6dee8; }
+#studioRoot.cad button:not(.ribbon-btn):not(.tool-big):not(.cv-b):hover { filter:brightness(1.2); }
+#studioRoot.cad #render-modal .bg-white, #studioRoot.cad #render-modal [class*="bg-[#"] { background-color:#232c38; }
+
+/* ribbon tab strip */
+#cad-tabs { display:flex; align-items:flex-end; gap:1px; background:#161d27; padding:3px 6px 0; border-bottom:1px solid #3a4658; overflow-x:auto; flex-shrink:0; }
+#cad-tabs .rtab { padding:4px 12px; font-size:12px; color:#aeb9c8; cursor:pointer; border-radius:3px 3px 0 0; user-select:none; white-space:nowrap; }
+#cad-tabs .rtab:hover { color:#fff; background:#232c38; }
+#cad-tabs .rtab.active { background:#2b3544; color:#fff; box-shadow: inset 0 2px 0 #3b82f6; }
+#cad-row select, #cad-row .cad-btn { font-size:11px; height:24px; border:1px solid #46546a; border-radius:2px; padding:0 8px; background:#1d2530; color:#e5ecf4; cursor:pointer; }
+#cad-row .cad-btn:hover { background:#3c4b60; }
+#cad-row .cad-btn.on { background:#2b5da8; border-color:#4a90e2; color:#fff; }
+#cad-row .cad-lbl { font-size:10px; color:#8fa0b5; text-transform:uppercase; letter-spacing:.05em; }
+
+/* viewport overlays */
+#cad-overlay { position:absolute; inset:0; pointer-events:none; overflow:hidden; font-family:Inter,system-ui,sans-serif; }
+#cad-vlabel { position:absolute; left:10px; top:8px; font-size:12px; color:#e3ebf5; text-shadow:0 0 3px #0b1018,0 0 3px #0b1018; pointer-events:auto; user-select:none; }
+#cad-vlabel .cv-b { cursor:pointer; padding:0 1px; }
+#cad-vlabel .cv-b:hover { color:#fff; text-decoration:underline; }
+#cad-callouts, #cad-ucs { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; }
+#cad-callouts text { font:700 13px Inter,system-ui,sans-serif; fill:#fff; letter-spacing:.03em; paint-order:stroke; stroke:#141a24; stroke-width:3px; stroke-linejoin:round; }
+#vcube-wrap { position:absolute; right:56px; top:26px; width:84px; display:flex; flex-direction:column; align-items:center; pointer-events:auto; }
+#vcube-scene { width:64px; height:64px; perspective:300px; margin:14px 0 22px; }
+#vcube { width:64px; height:64px; position:relative; transform-style:preserve-3d; }
+.vf { position:absolute; width:64px; height:64px; display:flex; align-items:center; justify-content:center; font:700 10px/1 Inter,system-ui,sans-serif; letter-spacing:.04em; color:#2d3a4c; background:linear-gradient(145deg,#f1f5f9,#c3ccd9); border:1px solid #7d8ba0; cursor:pointer; backface-visibility:hidden; user-select:none; }
+.vf:hover { background:linear-gradient(145deg,#ffffff,#9ec5f5); color:#0b3a7a; }
+.vf[data-v=front]  { transform:translateZ(32px); }
+.vf[data-v=back]   { transform:rotateY(180deg) translateZ(32px); }
+.vf[data-v=right]  { transform:rotateY(90deg) translateZ(32px); }
+.vf[data-v=left]   { transform:rotateY(-90deg) translateZ(32px); }
+.vf[data-v=top]    { transform:rotateX(90deg) translateZ(32px); }
+.vf[data-v=bottom] { transform:rotateX(-90deg) translateZ(32px); }
+#vcube-wcs { font-size:10px; color:#cfd9e6; background:rgba(40,52,69,.85); border:1px solid #4a586d; border-radius:9px; padding:1px 9px; cursor:pointer; }
+#vcube-wcs:hover { background:#3c4b60; }
+#cad-nav { position:absolute; right:8px; top:26px; width:38px; display:flex; flex-direction:column; gap:2px; padding:4px; background:rgba(40,52,69,.82); border:1px solid #46546a; border-radius:6px; pointer-events:auto; }
+#cad-nav button { width:30px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:4px; color:#d6dee8; background:transparent; border:1px solid transparent; cursor:pointer; }
+#cad-nav button:hover { background:#3c4b60; border-color:#52647d; }
+#cad-nav button.active { background:#2b5da8; border-color:#4a90e2; }
+#cad-nav svg { width:20px; height:20px; }
+
+/* command line + status toggles */
+#cmdline { background:#1d2530; border-top:1px solid #394558; flex-shrink:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+#cmd-hist { padding:2px 10px 0 38px; color:#aab6c6; height:32px; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; }
+#cmd-hist div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:15px; }
+#cmd-row { display:flex; align-items:center; gap:8px; padding:2px 10px; border-top:1px solid #2c3746; background:#e9eef5; color:#0f172a; }
+#cmd-row .cmd-ic { width:18px; text-align:center; color:#516176; }
+#studioRoot.cad #cmd-input { flex:1; background:transparent !important; color:#0f172a !important; border:none !important; outline:none; font:inherit; height:20px; }
+#studioRoot.cad #cmd-input::placeholder { color:#7a889b; }
+#cad-layout-tabs { display:flex; align-items:center; gap:2px; order:-2; }
+#cad-layout-tabs span { padding:0 10px; height:24px; line-height:24px; cursor:pointer; color:#aeb9c8; font-size:12px; border-radius:3px; }
+#cad-layout-tabs span:hover { background:#2f3d51; color:#fff; }
+#cad-layout-tabs span.active { background:#2b3544; color:#fff; box-shadow: inset 0 -2px 0 #3b82f6; }
+#cad-toggles { display:flex; align-items:center; gap:2px; margin-left:auto; }
+#cad-toggles button { font-size:10px; letter-spacing:.04em; padding:0 7px; height:22px; border-radius:3px; border:1px solid transparent; color:#9fb0c4; background:transparent; cursor:pointer; }
+#cad-toggles button:hover { background:#2f3d51; color:#fff; }
+#cad-toggles button.on { color:#fff; background:#26466f; border-color:#3b82f6; }
+  </style>
   <style id="studioOpenStyles">
     /* While the 3D Studio is open, nothing from the main app shows */
     body.studio-open { overflow: hidden; }
@@ -328,7 +419,7 @@
     <!-- Main Dynamic Content -->
     <main id="mainContent" class="flex-1 w-full min-w-0 p-4 sm:p-6"></main>
     <!-- 3D Studio module (merged from studio.html) -->
-    <section id="studioRoot" class="hidden flex-col fixed inset-0 h-screen w-screen overflow-hidden" style="z-index:9000">
+    <section id="studioRoot" class="cad hidden flex-col fixed inset-0 h-screen w-screen overflow-hidden" style="z-index:9000">
   <!-- 1. Top Menu Bar + Window Controls -->
   <div class="menubar flex items-center justify-between px-1.5 select-none">
     <div id="menu-bar" class="flex items-center gap-0.5">
@@ -346,7 +437,7 @@
     <div class="flex items-center gap-2 text-[11px] text-slate-600 pr-1">
       <select id="studio-font" title="Font (applies to the whole studio and to 3D / 2D text labels)" class="h-4 max-w-[120px] text-[10px] leading-none border border-slate-400 bg-slate-100"></select>
       <button id="studio-back" onclick="navigate('dashboard')" title="Back to ArchStudio" class="px-2 h-4 text-[10px] leading-none border border-slate-400 bg-slate-100 hover:bg-slate-200">← ArchStudio</button>
-      <span class="hidden sm:inline font-medium text-slate-700">Acacia Pro 2026</span>
+      <span class="hidden sm:inline font-medium text-slate-700">Autodesk ArchStudio 2026 &nbsp;·&nbsp; ArchStudio_3D.dwg</span>
       <div class="flex items-center gap-1">
         <button id="win-min" title="Toggle Default Tray" class="w-5 h-4 text-[10px] leading-none border border-slate-400 bg-slate-100 hover:bg-slate-200">—</button>
         <button id="win-max" title="Toggle Fullscreen" class="w-5 h-4 text-[10px] leading-none border border-slate-400 bg-slate-100 hover:bg-slate-200">□</button>
@@ -355,9 +446,19 @@
     </div>
   </div>
 
+  <div id="cad-tabs">
+    <div class="rtab active" data-rtab="Home">Home</div>
+    <div class="rtab" data-rtab="Solid">Solid</div>
+    <div class="rtab" data-rtab="Surface">Surface</div>
+    <div class="rtab" data-rtab="Mesh">Mesh</div>
+    <div class="rtab" data-rtab="Visualize">Visualize</div>
+    <div class="rtab" data-rtab="Annotate">Annotate</div>
+    <div class="rtab" data-rtab="View">View</div>
+    <div class="rtab" data-rtab="Manage">Manage</div>
+  </div>
   <!-- 2. Multi-Row Classic Toolbar Ribbon -->
   <div id="ribbon" class="flex flex-col">
-    <div class="ribbon-row flex items-center gap-0.5 px-1.5 py-0.5 overflow-x-auto">
+    <div id="rrow-1" class="ribbon-row flex items-center gap-0.5 px-1.5 py-0.5 overflow-x-auto">
       <button id="rb-new" class="ribbon-btn" title="New (blank canvas)">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
       </button>
@@ -399,7 +500,7 @@
       <button id="rb-export-obj" class="ml-auto px-2 py-0.5 text-[11px] font-medium bg-white hover:bg-blue-50 border border-slate-400 rounded-sm text-slate-800">Export OBJ</button>
     </div>
 
-    <div class="ribbon-row flex items-center gap-1 px-1.5 py-0.5 overflow-x-auto bg-[#edf1f7]">
+    <div id="rrow-2" class="ribbon-row flex items-center gap-1 px-1.5 py-0.5 overflow-x-auto bg-[#edf1f7]">
       <span class="text-[11px] text-slate-700 font-medium">Type:</span>
       <select id="type-select" class="text-[11px] bg-white border border-slate-400 rounded-sm px-1.5 py-0.5 text-slate-800">
         <option value="undefined">&lt;undefined&gt;</option>
@@ -444,6 +545,24 @@
       <button data-tool="walk" class="ribbon-btn r-tool" title="Walk">🚶</button>
       <button data-tool="section" class="ribbon-btn r-tool" title="Section Plane">✂</button>
     </div>
+    <div id="rrow-cad" class="ribbon-row">
+      <div id="cad-row" class="flex items-center gap-2 px-2 py-1 overflow-x-auto w-full">
+        <span class="cad-lbl">Visual style</span>
+        <select id="cad-style-select" title="Visual style">
+          <option value="cad">Shaded with Edges</option>
+          <option value="shaded">Shaded</option>
+          <option value="realistic">Realistic</option>
+          <option value="hidden">Hidden</option>
+        </select>
+        <span class="cad-lbl">View</span>
+        <select id="cad-view-select" title="Named view"></select>
+        <div class="ribbon-sep"></div>
+        <button class="cad-btn on" data-cad="callouts" title="Leader callouts that label the model parts">Callouts</button>
+        <button class="cad-btn on" data-cad="cube" title="Show / hide ViewCube">ViewCube</button>
+        <button class="cad-btn" id="cad-extents" title="Zoom extents">Zoom Extents</button>
+        <button class="cad-btn" id="cad-save-png" title="Save the viewport as a PNG image">Save PNG</button>
+      </div>
+    </div>
   </div>
 
   <!-- Main Workspace -->
@@ -481,6 +600,9 @@
 
     <div class="flex flex-col flex-1 min-w-0 min-h-0">
       <div id="scene-tabs" class="scene-bar flex items-end px-2 gap-1 shrink-0">
+        <div class="scene-tab" style="cursor:default" onclick="event.stopPropagation()">Start</div>
+        <div class="scene-tab active" id="cad-doc-tab" style="cursor:default">ArchStudio_3D.dwg &nbsp;×</div>
+        <div style="width:10px"></div>
         <div class="scene-tab" data-scene="0">1</div>
         <div class="scene-tab" data-scene="1">2</div>
         <div class="scene-tab" data-scene="2">3</div>
@@ -591,6 +713,12 @@
     </aside>
   </div>
 
+  <!-- Command line -->
+  <div id="cmdline">
+    <div id="cmd-hist"><div></div><div></div></div>
+    <div id="cmd-row"><span class="cmd-ic">✕</span><span class="cmd-ic">⌕</span><span style="color:#516176">Command:</span><input id="cmd-input" type="text" placeholder="Type a command  (e.g. 3DORBIT, ZOOM E, VISUALSTYLES, VIEW SW, WALL)" autocomplete="off" spellcheck="false" /></div>
+  </div>
+
   <!-- 5b. Bottom Extensions / Construction Strip -->
   <div class="flex items-center gap-1 px-2 py-0.5 bg-[#e2e8f0] border-t border-slate-400 overflow-x-auto shrink-0">
     <button id="ext-add-excavator" class="px-2 py-0.5 text-[10px] bg-white hover:bg-amber-50 border border-slate-400 rounded-sm">+ Excavator</button>
@@ -603,6 +731,7 @@
 
   <!-- 6. Bottom Status Bar -->
   <footer class="status-bar flex items-center justify-between px-2.5 gap-3 shrink-0">
+    <div id="cad-layout-tabs"><span class="active" data-lay="model">Model</span><span data-lay="layout1" title="Top-down 2D plan">Layout1</span><span data-lay="layout2" title="Open Render Studio">Layout2</span></div>
     <div id="status-prompt" class="truncate text-slate-800">
       Select Type — Active scene: Construction Site (_3D_ - jayvaai_). Right-drag to orbit.
     </div>
@@ -610,6 +739,14 @@
       <label for="vcb-input" class="text-slate-700 font-medium">Measurements</label>
       <input id="vcb-input" type="text" value="0mm" class="mono w-28 px-1.5 py-0.5 text-right bg-white border border-slate-400 rounded-sm text-slate-900 focus:outline-none focus:border-blue-600" />
     </form>
+    <div id="cad-toggles">
+      <button class="on" data-tg="model">MODEL</button>
+      <button data-tg="grid">GRID</button>
+      <button data-tg="edges">EDGES</button>
+      <button data-tg="shadows">SHADOWS</button>
+      <button data-tg="axes">AXES</button>
+      <button data-tg="callouts">CALLOUTS</button>
+    </div>
   </footer>
 
   <div id="dropdown" class="dropdown-menu hidden"></div>
