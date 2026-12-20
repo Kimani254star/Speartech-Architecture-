@@ -1009,6 +1009,7 @@
         isBoxLike(obj) ? `${obj.w.toFixed(2)} × ${obj.h.toFixed(2)} × ${obj.d.toFixed(2)} m`
         : (obj.kind === 'window' || obj.kind === 'door') ? `${obj.w.toFixed(2)} × ${obj.h.toFixed(2)} m opening`
         : obj.kind === 'roof' ? `${obj.w.toFixed(2)} × ${obj.d.toFixed(2)} m · ${obj.pitch || ROOF_PITCH}° ${obj.style || 'gable'}`
+        : obj.kind === 'text' ? `"${obj.text}" · ${(obj.size || 1.2).toFixed(2)} m high`
         : 'Edge';
       renderEntityEditor(obj);
     }
@@ -1038,33 +1039,51 @@
         document.fonts.load(`600 24px ${fam}`).then(() => rebuildScene()).catch(() => {});
       }
     }
-    function buildTextSprite(obj, selected) {
+    // Solid 3D lettering in the selected font: the text is drawn to a canvas and stacked as thin
+    // alpha-cut layers, which gives real depth, lighting and shadows for ANY font (system or web).
+    function buildText3D(obj, selected) {
       const fam = appFont();
       ensureFont(fam);
-      const px = 96;
+      const px = 160;
       const c = document.createElement('canvas');
       const ctx = c.getContext('2d');
-      ctx.font = `600 ${px}px ${fam}`;
+      ctx.font = `700 ${px}px ${fam}`;
       const tw = Math.ceil(ctx.measureText(obj.text).width);
-      c.width = Math.max(64, tw + 48);
-      c.height = px + 40;
-      ctx.font = `600 ${px}px ${fam}`;
+      c.width = Math.max(64, tw + 40);
+      c.height = px + 60;
+      ctx.font = `700 ${px}px ${fam}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      if (selected) { ctx.fillStyle = 'rgba(37,99,235,0.18)'; ctx.fillRect(0, 0, c.width, c.height); }
-      ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineJoin = 'round';
-      ctx.strokeText(obj.text, c.width / 2, c.height / 2 + 4);
-      ctx.fillStyle = selected ? '#1d4ed8' : '#0f172a';
-      ctx.fillText(obj.text, c.width / 2, c.height / 2 + 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(obj.text, c.width / 2, c.height / 2 + 6);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
-      const size = obj.size || 0.9;
-      sp.scale.set(size * c.width / c.height, size, 1);
-      sp.position.set(obj.x, obj.y, obj.z);
-      sp.renderOrder = 10;
-      sp.userData.id = obj.id;
-      return sp;
+      tex.anisotropy = maxAniso;
+
+      const h = obj.size || 1.2;
+      const w = h * c.width / c.height;
+      const depth = obj.depth || 0.25;
+      const LAYERS = 12;
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex, alphaTest: 0.5, side: THREE.DoubleSide,
+        color: selected ? 0x2563eb : 0x1e293b, roughness: 0.45, metalness: 0.15,
+      });
+      const geom = new THREE.PlaneGeometry(w, h);
+      const inner = new THREE.Group();
+      for (let i = 0; i < LAYERS; i++) {
+        const m = new THREE.Mesh(geom, mat);
+        m.position.z = (i / (LAYERS - 1) - 0.5) * depth;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        inner.add(m);
+      }
+      if (!obj.upright) inner.rotation.x = -Math.PI / 2;   // lying flat: readable from above, thickness upward
+      const outer = new THREE.Group();
+      outer.add(inner);
+      outer.rotation.y = obj.rot || 0;
+      outer.position.set(obj.x, obj.y, obj.z);
+      outer.traverse(o => { o.userData.id = obj.id; });
+      return outer;
     }
 
     function rebuildScene() {
@@ -1103,7 +1122,7 @@
         }
 
         if (obj.kind === 'text') {
-          modelGroup.add(buildTextSprite(obj, obj.id === selectedId));
+          modelGroup.add(buildText3D(obj, obj.id === selectedId));
           continue;
         }
 
@@ -1246,7 +1265,7 @@
         wall: 'Wall (W): click a start point on the ground or the top of a building, then click the end. Clicking continues the chain; Esc finishes.',
         window: 'Window (I): hover a vertical face of a building or wall and click to place glazing. Type width,height to resize.',
         door: 'Door (D): hover a vertical face of a building or wall and click. On a wall it cuts a real doorway down to the floor.',
-        text: 'Text: click anywhere to place a label. It uses the font chosen in the Font menu, in 3D and in the 2D plan.',
+        text: '3D Text: click the ground or a roof to lay lettering flat, or click a wall to mount it upright. It uses the font chosen in the Font menu.',
         roof: 'Roof (G): press G again to cycle gable / hip / shed.  click a building to fit a roof to it, or click two opposite corners on the ground / a wall top.',
       };
       document.getElementById('status-prompt').textContent =
@@ -1272,15 +1291,33 @@
 
       if (currentTool === 'text') {
         const pt = new THREE.Vector3();
-        const hasPt = hits.length ? (pt.copy(hits[0].point), true) : raycaster.ray.intersectPlane(groundPlane, pt);
-        if (!hasPt) return;
-        const txt = window.prompt('Label text:', '');
+        let upright = false, rot = 0, y = 0.2, nrm = null;
+        if (hits.length) {
+          pt.copy(hits[0].point);
+          if (hits[0].face) {
+            nrm = hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld);
+          }
+        } else if (!raycaster.ray.intersectPlane(groundPlane, pt)) return;
+        const txt = window.prompt('3D text:', '');
         if (!txt || !txt.trim()) return;
+        const hStr = window.prompt('Text height (metres):', '1.2');
+        const size = Math.max(0.1, parseFloat(hStr) || 1.2);
+        const depth = 0.25;
+        let px = snap(pt.x), pz = snap(pt.z);
+        if (nrm && Math.abs(nrm.y) < 0.5 && viewMode === '3d') {
+          // vertical face: mount the lettering upright on it
+          upright = true;
+          rot = Math.atan2(nrm.x, nrm.z);
+          y = pt.y;
+          px = pt.x + nrm.x * (depth / 2 + 0.02);
+          pz = pt.z + nrm.z * (depth / 2 + 0.02);
+        } else {
+          y = (hits.length ? pt.y : 0) + depth / 2 + 0.02;
+        }
         const id = uid();
         state.objects.push({
-          id, name: 'Text', kind: 'text', text: txt.trim(), size: 0.9,
-          x: snap(pt.x), y: viewMode === '2d' ? 0.2 : pt.y + 0.6, z: snap(pt.z),
-          layerId: state.activeLayerId,
+          id, name: 'Text', kind: 'text', text: txt.trim(), size, depth, upright, rot,
+          x: px, y, z: pz, layerId: state.activeLayerId,
         });
         selectedId = id;
         pushHistory();
