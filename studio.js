@@ -1,6 +1,7 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+    import { Sky } from 'three/addons/objects/Sky.js';
 
     const studioRoot = document.getElementById('studioRoot');
     const studioHidden = () => studioRoot.classList.contains('hidden');
@@ -8,34 +9,86 @@
     const uid = () => Math.random().toString(36).slice(2, 10);
     const snap = (v) => Math.round(v * 4) / 4;
 
+    // Procedural PBR-ish textures. Pattern layout is the same 64-unit tile as before, drawn at 8x detail.
+    const TEX = 512, TS = TEX / 64;
+    const hexToRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const lum = (h) => { const [r, g, b] = hexToRgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const shade = (h, f) => { const [r, g, b] = hexToRgb(h).map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return `rgb(${r},${g},${b})`; };
+    function addGrain(ctx, amp, coarse) {
+      const img = ctx.getImageData(0, 0, TEX, TEX), d = img.data;
+      for (let y = 0; y < TEX; y++) {
+        for (let x = 0; x < TEX; x++) {
+          const i = (y * TEX + x) * 4;
+          const n = (Math.random() - 0.5) * amp + (coarse ? (Math.sin(x * 0.05 + Math.sin(y * 0.031) * 3) * Math.cos(y * 0.043 + x * 0.007) * amp * 0.35) : 0);
+          d[i] = Math.max(0, Math.min(255, d[i] + n));
+          d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+          d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
     function makeTexture(kind, hex, mortar) {
       const c = document.createElement('canvas');
-      c.width = 64;
-      c.height = 64;
+      c.width = TEX; c.height = TEX;
       const ctx = c.getContext('2d');
       ctx.fillStyle = mortar;
-      ctx.fillRect(0, 0, 64, 64);
-      ctx.fillStyle = hex;
+      ctx.fillRect(0, 0, TEX, TEX);
       if (kind === 'brick') {
         for (let r = 0; r < 4; r++) {
-          const offset = (r % 2) * 16;
+          const offset = (r % 2) * 16 * TS;
           for (let col = -1; col < 3; col++) {
-            ctx.fillRect(col * 32 + offset + 1, r * 16 + 1, 30, 14);
+            ctx.fillStyle = shade(hex, 0.86 + Math.random() * 0.28);
+            ctx.fillRect(col * 32 * TS + offset + TS, r * 16 * TS + TS, 30 * TS, 14 * TS);
           }
         }
+        addGrain(ctx, 34, false);
       } else if (kind === 'cladding') {
         for (let r = 0; r < 8; r++) {
-          ctx.fillRect(0, r * 8 + 1, 64, 6);
+          ctx.fillStyle = shade(hex, 0.92 + Math.random() * 0.16);
+          ctx.fillRect(0, r * 8 * TS + TS, TEX, 6 * TS);
         }
+        addGrain(ctx, 16, false);
+      } else if (kind === 'grass') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 9000; i++) {
+          ctx.fillStyle = shade(hex, 0.7 + Math.random() * 0.55);
+          ctx.fillRect(Math.random() * TEX, Math.random() * TEX, 2, 5 + Math.random() * 5);
+        }
+        addGrain(ctx, 26, true);
+      } else if (kind === 'asphalt') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        addGrain(ctx, 60, true);
+      } else if (kind === 'soil') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 2500; i++) {
+          ctx.fillStyle = shade(hex, 0.55 + Math.random() * 0.7);
+          ctx.beginPath(); ctx.arc(Math.random() * TEX, Math.random() * TEX, 1 + Math.random() * 4, 0, 6.3); ctx.fill();
+        }
+        addGrain(ctx, 40, true);
       } else {
-        ctx.fillRect(1, 1, 62, 62);
+        ctx.fillStyle = hex;
+        ctx.fillRect(TS, TS, TEX - 2 * TS, TEX - 2 * TS);
+        addGrain(ctx, 30, true);
       }
-      const url = c.toDataURL();
+      const small = document.createElement('canvas');
+      small.width = 64; small.height = 64;
+      small.getContext('2d').drawImage(c, 0, 0, 64, 64);
+      const url = small.toDataURL();
+
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
-      return { url, tex };
+
+      const b = document.createElement('canvas');
+      b.width = TEX; b.height = TEX;
+      const bctx = b.getContext('2d');
+      bctx.filter = (lum(mortar) > lum(hex) && (kind === 'brick' || kind === 'cladding' || kind === 'stone')) ? 'grayscale(1) invert(1)' : 'grayscale(1)';
+      bctx.drawImage(c, 0, 0);
+      const bump = new THREE.CanvasTexture(b);
+      bump.wrapS = THREE.RepeatWrapping;
+      bump.wrapT = THREE.RepeatWrapping;
+      return { url, tex, bump };
     }
 
     const MAT_DEFS = [
@@ -52,8 +105,9 @@
       { id: 'stone_gray', name: 'Gray Ashlar', cat: 'brick', kind: 'brick', hex: '#7c8591', mortar: '#cbd5e1', desc: 'Dressed gray stone block' },
       { id: 'roof_slate', name: 'Mansard Slate', cat: 'stone', kind: 'cladding', hex: '#475569', mortar: '#1e293b', desc: 'Slate mansard roof' },
     ].map(m => {
-      const built = makeTexture(m.kind, m.hex, m.mortar);
-      return { ...m, dataUrl: built.url, texture: built.tex };
+      const texKind = ({ grass: 'grass', asphalt: 'asphalt', soil: 'soil' })[m.id] || m.kind;
+      const built = makeTexture(texKind, m.hex, m.mortar);
+      return { ...m, dataUrl: built.url, texture: built.tex, bump: built.bump };
     });
 
     const SCENES_CAM = [
@@ -141,6 +195,7 @@
       activeLayerId: 'Layer0',
       activeMatId: 'Color_000',
       hiddenLine: false,
+      realistic: true,
       showEdges: false,
       showAxes: true,
       showGrid: false,
@@ -176,7 +231,7 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xffffff);
 
-    const perspCam = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 500);
+    const perspCam = new THREE.PerspectiveCamera(45, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 1200);
     perspCam.position.set(...SCENES_CAM[3].pos);
     const orthoCam = new THREE.OrthographicCamera(-22, 22, 22, -22, 0.1, 1000);
     let camera = perspCam;          // the active camera (3D perspective or 2D plan)
@@ -188,7 +243,11 @@
     renderer.setSize(wrap.clientWidth, wrap.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     wrap.appendChild(renderer.domElement);
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    MAT_DEFS.forEach(m => { m.texture.anisotropy = maxAniso; m.bump.anisotropy = maxAniso; });
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -239,12 +298,79 @@
     }
     function goto3d() { if (viewMode === '2d') setViewMode('3d'); }
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambient);
+    const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x6b7a4a, 0);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.05);
     sun.position.set(16, 24, 14);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
+    sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 160;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.04;
     scene.add(sun);
+
+    // ---- Realistic environment: physical sky, image-based lighting, textured ground, horizon haze ----
+    const sky = new Sky();
+    sky.scale.setScalar(900);
+    sky.material.uniforms.turbidity.value = 5;
+    sky.material.uniforms.rayleigh.value = 1.4;
+    sky.material.uniforms.mieCoefficient.value = 0.004;
+    sky.material.uniforms.mieDirectionalG.value = 0.82;
+    scene.add(sky);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    let envRT = null, envTimer = null;
+    function updateSky() {
+      const dir = sun.position.clone().normalize();
+      sky.material.uniforms.sunPosition.value.copy(dir);
+      const elev = Math.max(0, dir.y);
+      sun.color.setRGB(1, 0.78 + 0.22 * Math.min(1, elev * 2.2), 0.6 + 0.4 * Math.min(1, elev * 2.4));
+      clearTimeout(envTimer);
+      envTimer = setTimeout(() => {
+        const sceneEnv = new THREE.Scene();
+        sceneEnv.add(sky);
+        const rt = pmrem.fromScene(sceneEnv, 0, 0.1, 2000);
+        scene.add(sky);
+        if (envRT) envRT.dispose();
+        envRT = rt;
+        applyRealism();
+      }, 120);
+    }
+    const groundTex = (() => {
+      const t = makeTexture('grass', '#6f9c3c', '#5a8230');
+      t.tex.repeat.set(70, 70); t.tex.anisotropy = maxAniso;
+      return t.tex;
+    })();
+    const groundMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(260, 72),
+      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0, color: 0xd8e8c4 })
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = -0.03;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+    const HAZE = new THREE.Color(0xc9dbea);
+
+    const isReal = () => state.realistic !== false && !state.hiddenLine && viewMode === '3d';
+    function applyRealism() {
+      const real = isReal();
+      sky.visible = real;
+      groundMesh.visible = real;
+      scene.background = real ? null : new THREE.Color(0xffffff);
+      scene.fog = real ? new THREE.Fog(HAZE, 90, 260) : null;
+      scene.environment = real && envRT ? envRT.texture : null;
+      scene.environmentIntensity = 0.55;
+      renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+      renderer.toneMappingExposure = 0.85;
+      ambient.intensity = real ? 0 : 0.72;
+      hemi.intensity = real ? 0.55 : 0;
+      sun.intensity = real ? 2.6 : 1.05;
+      const b = document.getElementById('btn-real');
+      if (b) b.className = `px-2.5 py-0.5 text-[11px] font-semibold border rounded-sm mr-2 ${state.realistic !== false ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white/80 hover:bg-white text-slate-800 border-slate-400'}`;
+    }
 
     const axesHelper = new THREE.AxesHelper(10);
     scene.add(axesHelper);
@@ -887,10 +1013,65 @@
       renderEntityEditor(obj);
     }
 
+    // Per-material physical response (roughness / metalness)
+    const PBR = {
+      steel_red: { roughness: 0.42, metalness: 0.6 },
+      excavator_yellow: { roughness: 0.45, metalness: 0.25 },
+      deck_blue: { roughness: 0.62, metalness: 0.05 },
+      roof_slate: { roughness: 0.6, metalness: 0.05 },
+      brick_red: { roughness: 0.9, metalness: 0 },
+      stone_gray: { roughness: 0.8, metalness: 0 },
+      asphalt: { roughness: 0.95, metalness: 0 },
+      grass: { roughness: 1, metalness: 0 },
+      soil: { roughness: 1, metalness: 0 },
+      dark_facade: { roughness: 0.5, metalness: 0.3 },
+    };
+    const pbrFor = (id, base) => PBR[id] || { roughness: base, metalness: 0 };
+
+    // ---- Fonts: the studio follows the app-wide font (--app-font) ----
+    const appFont = () => getComputedStyle(document.documentElement).getPropertyValue('--app-font').trim() || "'Inter', sans-serif";
+    const loadedFonts = new Set();
+    function ensureFont(fam) {
+      if (loadedFonts.has(fam)) return;
+      loadedFonts.add(fam);
+      if (document.fonts && document.fonts.load) {
+        document.fonts.load(`600 24px ${fam}`).then(() => rebuildScene()).catch(() => {});
+      }
+    }
+    function buildTextSprite(obj, selected) {
+      const fam = appFont();
+      ensureFont(fam);
+      const px = 96;
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      ctx.font = `600 ${px}px ${fam}`;
+      const tw = Math.ceil(ctx.measureText(obj.text).width);
+      c.width = Math.max(64, tw + 48);
+      c.height = px + 40;
+      ctx.font = `600 ${px}px ${fam}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (selected) { ctx.fillStyle = 'rgba(37,99,235,0.18)'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineJoin = 'round';
+      ctx.strokeText(obj.text, c.width / 2, c.height / 2 + 4);
+      ctx.fillStyle = selected ? '#1d4ed8' : '#0f172a';
+      ctx.fillText(obj.text, c.width / 2, c.height / 2 + 4);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
+      const size = obj.size || 0.9;
+      sp.scale.set(size * c.width / c.height, size, 1);
+      sp.position.set(obj.x, obj.y, obj.z);
+      sp.renderOrder = 10;
+      sp.userData.id = obj.id;
+      return sp;
+    }
+
     function rebuildScene() {
       while (modelGroup.children.length) {
         modelGroup.remove(modelGroup.children[0]);
       }
+      applyRealism();
       axesHelper.visible = state.showAxes;
       gridHelper.visible = state.showGrid;
       sun.castShadow = state.shadows;
@@ -921,6 +1102,11 @@
           continue;
         }
 
+        if (obj.kind === 'text') {
+          modelGroup.add(buildTextSprite(obj, obj.id === selectedId));
+          continue;
+        }
+
         if (obj.kind === 'roof' && viewMode === '2d') continue;   // plan view looks "through" the roof
 
         if (obj.kind === 'roof') {
@@ -930,7 +1116,8 @@
           const rmat = new THREE.MeshStandardMaterial({
             color: state.hiddenLine ? 0xf8fafc : 0xffffff,
             map: state.hiddenLine ? null : rdef.texture,
-            roughness: 0.85,
+            bumpMap: state.hiddenLine ? null : rdef.bump, bumpScale: 2,
+            ...pbrFor(rdef.id, 0.85),
             emissive: obj.id === selectedId ? 0x1d4ed8 : 0x000000,
             emissiveIntensity: obj.id === selectedId ? 0.18 : 0,
           });
@@ -955,7 +1142,8 @@
         const mat = new THREE.MeshStandardMaterial({
           color: state.hiddenLine ? 0xf8fafc : 0xffffff,
           map: state.hiddenLine ? null : mdef.texture,
-          roughness: 0.8,
+          bumpMap: state.hiddenLine ? null : mdef.bump, bumpScale: 2,
+          ...pbrFor(mdef.id, 0.8),
           emissive: obj.id === selectedId ? 0x1d4ed8 : 0x000000,
           emissiveIntensity: obj.id === selectedId ? 0.18 : 0,
         });
@@ -1058,6 +1246,7 @@
         wall: 'Wall (W): click a start point on the ground or the top of a building, then click the end. Clicking continues the chain; Esc finishes.',
         window: 'Window (I): hover a vertical face of a building or wall and click to place glazing. Type width,height to resize.',
         door: 'Door (D): hover a vertical face of a building or wall and click. On a wall it cuts a real doorway down to the floor.',
+        text: 'Text: click anywhere to place a label. It uses the font chosen in the Font menu, in 3D and in the 2D plan.',
         roof: 'Roof (G): press G again to cycle gable / hip / shed.  click a building to fit a roof to it, or click two opposite corners on the ground / a wall top.',
       };
       document.getElementById('status-prompt').textContent =
@@ -1080,6 +1269,24 @@
       }
       const hits = raycaster.intersectObjects(modelGroup.children, true);
       const hitId = hits.length ? ownerId(hits[0].object) : null;
+
+      if (currentTool === 'text') {
+        const pt = new THREE.Vector3();
+        const hasPt = hits.length ? (pt.copy(hits[0].point), true) : raycaster.ray.intersectPlane(groundPlane, pt);
+        if (!hasPt) return;
+        const txt = window.prompt('Label text:', '');
+        if (!txt || !txt.trim()) return;
+        const id = uid();
+        state.objects.push({
+          id, name: 'Text', kind: 'text', text: txt.trim(), size: 0.9,
+          x: snap(pt.x), y: viewMode === '2d' ? 0.2 : pt.y + 0.6, z: snap(pt.z),
+          layerId: state.activeLayerId,
+        });
+        selectedId = id;
+        pushHistory();
+        rebuildScene();
+        return;
+      }
 
       if (currentTool === 'select') {
         selectedId = hitId;
@@ -1251,6 +1458,8 @@
       view: [
         ['3D View (3)', () => setViewMode('3d')],
         ['2D Plan View (2)', () => setViewMode('2d')],
+        ['Realistic Rendering', () => { state.realistic = true; state.hiddenLine = false; rebuildScene(); }],
+        ['Flat Shading (classic)', () => { state.realistic = false; rebuildScene(); }],
         ['Shaded with Textures', () => { state.hiddenLine = false; rebuildScene(); }],
         ['Hidden Line', () => { state.hiddenLine = true; rebuildScene(); }],
         ['Toggle Axes', () => { state.showAxes = !state.showAxes; document.getElementById('chk-axes').checked = state.showAxes; rebuildScene(); }],
@@ -1605,6 +1814,7 @@
       if (shadowHourLbl) shadowHourLbl.textContent = `${hh}:${mm}`;
       const angle = ((h - 6) / 14) * Math.PI;
       sun.position.set(Math.cos(angle) * 24, Math.max(4, Math.sin(angle) * 28), 14);
+      updateSky();
     };
     const solarSlider = document.getElementById('solar-slider');
     if (solarSlider) solarSlider.oninput = (e) => updateSun(e.target.value);
@@ -1628,6 +1838,26 @@
     document.getElementById('btn-view-3d').onclick = () => setViewMode('3d');
     document.getElementById('btn-view-2d').onclick = () => setViewMode('2d');
     syncViewButtons();
+
+    const btnReal = document.getElementById('btn-real');
+    if (btnReal) btnReal.onclick = () => { state.realistic = state.realistic === false; state.hiddenLine = false; rebuildScene(); };
+    updateSky();
+
+    // Font picker inside the studio (mirrors the app-wide font list)
+    const studioFont = document.getElementById('studio-font');
+    function syncStudioFont() {
+      const hostSel = document.getElementById('fontSelector');
+      if (!studioFont || !hostSel) return;
+      if (!studioFont.options.length) studioFont.innerHTML = hostSel.innerHTML;
+      studioFont.value = hostSel.value;
+    }
+    if (studioFont) studioFont.onchange = () => {
+      if (typeof window.applyFont === 'function') window.applyFont(studioFont.value, false);
+      rebuildScene();
+    };
+    window.addEventListener('app:font', () => { syncStudioFont(); rebuildScene(); });
+    window.addEventListener('studio:show', syncStudioFont);
+    syncStudioFont();
 
     function resizeStudio() {
       const w = wrap.clientWidth;

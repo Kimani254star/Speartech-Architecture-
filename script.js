@@ -689,6 +689,7 @@ function populateFontSelector() {
 function applyFont(fontName, showNotice = true) {
   state.font = fontName;
   document.documentElement.style.setProperty('--app-font', `'${fontName}', sans-serif`);
+  window.dispatchEvent(new Event('app:font'));
   saveState();
   if (showNotice) showToast(`Font changed to ${fontName}`);
 }
