@@ -2117,6 +2117,8 @@
         case 'UNDO': case 'U': undo(); break;
         case 'REDO': redo(); break;
         case 'RENDER': openRenderModal(); break;
+        case 'PLANS': case 'PLOT': peOpen('sheet'); break;
+        case 'ESTIMATE': case 'COST': case 'QTO': peOpen('est'); break;
         case 'PLAN': setViewMode('2d'); break;
         case '3D': setViewMode('3d'); break;
         case 'GRID': cadToggle('grid'); break;
@@ -2132,7 +2134,7 @@
           break;
         }
         case 'HELP': case '?':
-          cmdLog('Commands: 3DORBIT PAN ZOOM E · WALL WINDOW DOOR ROOF · LINE RECT CIRCLE · PRESSPULL MOVE ERASE · VISUALSTYLES · VIEW SW · RENDER · UNDO');
+          cmdLog('Commands: 3DORBIT PAN ZOOM E · WALL WINDOW DOOR ROOF · LINE RECT CIRCLE · PRESSPULL MOVE ERASE · VISUALSTYLES · VIEW SW · PLANS · ESTIMATE · RENDER · UNDO');
           break;
         default: cmdLog(`Unknown command "${c}". Type HELP for a list.`);
       }
@@ -2435,9 +2437,444 @@
       cadSyncUI();
     }
 
+    // =====================================================================
+    //  Plans & Estimate: plan sheet from the 3D model, bill of quantities, exports
+    // =====================================================================
+    var peReady = false;
+    let peR = null;                      // offscreen renderer for the drawings
+    let peSheet = null;                  // { canvas, png, jpeg, bounds }
+    let peCur = 'USD';
+    const peRateOv = {};                 // user rate overrides, stored in USD
+    const pePct = { cont: 10, oh: 12, vat: 16 };
+    const peEls = {};
+    const peFx = () => (peCur === 'KES' ? ((window.__archApp && window.__archApp.KES_RATE) || 130) : 1);
+    const peMoney = (v) => (peCur === 'KES' ? 'KES ' : '$') + Math.round(v).toLocaleString();
+
+    function peQuantities() {
+      const lv = Object.fromEntries(state.layers.map(l => [l.id, l.visible]));
+      const objs = state.objects.filter(o => lv[o.layerId] !== false && o.kind !== 'line' && o.kind !== 'text');
+      const Q = {}, cnt = {};
+      const add = (id, item, unit, rate, qty) => {
+        if (!(qty > 0)) return;
+        if (!Q[id]) Q[id] = { id, item, unit, rate, qty: 0, note: '' };
+        Q[id].qty += qty; cnt[id] = (cnt[id] || 0) + 1;
+      };
+      const wallIds = new Set(objs.filter(o => o.kind === 'wall').map(o => o.id));
+      let openings = 0;
+      for (const o of objs) {
+        if (o.kind === 'wall') add('wall', 'Walls (masonry, plastered both faces)', 'm²', 38, Math.max(0, o.w - (o.d || 0)) * o.h);
+        else if (o.kind === 'window') { add('win', 'Windows (glazed, with frame)', 'm²', 120, o.w * o.h); if (o.hostId && wallIds.has(o.hostId)) openings += o.w * o.h; }
+        else if (o.kind === 'door') { add('door', 'Doors (timber, with frame)', 'no.', 260, 1); if (o.hostId && wallIds.has(o.hostId)) openings += o.w * o.h; }
+        else if (o.kind === 'roof') add('roof', 'Roof covering and structure', 'm²', 42, o.w * o.d / Math.cos((o.pitch || 30) * Math.PI / 180));
+        else if (o.kind === 'box') {
+          const n = String(o.name || '').toLowerCase();
+          const vol = o.w * o.h * o.d, area = o.w * o.d;
+          if (/excavator|truck|car\b|cabin|machin|boom/.test(n)) add('equip', 'Site equipment and cabins (not costed, set a rate)', 'no.', 0, 1);
+          else if (/road|verge|asphalt|pavement/.test(n)) add('road', 'Roads and paving', 'm²', 28, area);
+          else if (/excavation|ramp|soil|pit/.test(n)) add('earth', 'Excavation and earthworks', 'm³', 9, vol);
+          else if (/retaining/.test(n)) add('retain', 'Retaining walls (reinforced concrete)', 'm³', 260, vol);
+          else if (/column|pilaster|beam|spire|needle/.test(n)) add('col', 'Columns and beams (reinforced concrete)', 'm³', 520, vol);
+          else if (/slab|plaza|base|deck|floor|foundation/.test(n)) add('slab', 'Concrete slabs and bases', 'm³', 190, vol);
+          else if (/roof/.test(n)) add('roof', 'Roof covering and structure', 'm²', 42, area * 1.15);
+          else if (o.h < 1) add('slab', 'Concrete slabs and bases', 'm³', 190, vol);
+          else add('mass', 'Building structure and finishes (general)', 'm³', 85, vol);
+        }
+      }
+      if (Q.wall) Q.wall.qty = Math.max(0, Q.wall.qty - openings);
+      for (const id in Q) { Q[id].note = ({ win: `${cnt.win} no.`, door: '', wall: 'net of openings', equip: `${cnt.equip} items` })[id] || `${cnt[id]} element${cnt[id] > 1 ? 's' : ''}`; }
+      return Object.values(Q);
+    }
+    function peCompute() {
+      const fx = peFx();
+      const rows = peQuantities().map(r => {
+        const usd = peRateOv[r.id] != null ? peRateOv[r.id] : r.rate;
+        return { ...r, rate: usd * fx, amount: r.qty * usd * fx };
+      });
+      const sub = rows.reduce((a, r) => a + r.amount, 0);
+      const cont = sub * pePct.cont / 100;
+      const oh = (sub + cont) * pePct.oh / 100;
+      const vat = (sub + cont + oh) * pePct.vat / 100;
+      return { rows, sub, cont, oh, vat, total: sub + cont + oh + vat };
+    }
+
+    // ---------------- drawings ----------------
+    const PE_SCALES = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000];
+    function peDim(ctx, x1, y1, x2, y2, text) {
+      ctx.save();
+      ctx.strokeStyle = '#111'; ctx.fillStyle = '#111'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      [[x1, y1], [x2, y2]].forEach(([x, y]) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.beginPath(); ctx.moveTo(-5, 5); ctx.lineTo(5, -5); ctx.moveTo(0, -8); ctx.lineTo(0, 8); ctx.stroke();
+        ctx.restore();
+      });
+      ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+      if (Math.abs(y2 - y1) > Math.abs(x2 - x1)) ctx.rotate(-Math.PI / 2);
+      ctx.font = '600 15px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(text).width + 10;
+      ctx.fillStyle = '#fff'; ctx.fillRect(-tw / 2, -18, tw, 16);
+      ctx.fillStyle = '#111'; ctx.fillText(text, 0, -10);
+      ctx.restore();
+    }
+    function peView(ctx, key, cell, bounds, label, S) {
+      const [x, y, w, h] = cell;
+      const dirs = { plan: [0, 1, 0], front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], iso: [-1, 1, 1] };
+      const c = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const diag = size.length() || 10;
+      const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, diag * 6);
+      cam.position.copy(c).addScaledVector(new THREE.Vector3(...dirs[key]).normalize(), diag * 2);
+      if (key === 'plan') cam.up.set(0, 0, -1);
+      cam.lookAt(c); cam.updateMatrixWorld();
+      cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+      const corners = [];
+      for (const X of [bounds.min.x, bounds.max.x]) for (const Y of [bounds.min.y, bounds.max.y]) for (const Z of [bounds.min.z, bounds.max.z]) corners.push(new THREE.Vector3(X, Y, Z));
+      const iw = Math.round(w - 16), ih = Math.round(h - 40), ix = x + 8, iy = y + 32;
+      const cs = corners.map(v => v.clone().applyMatrix4(cam.matrixWorldInverse));
+      const minU = Math.min(...cs.map(v => v.x)), maxU = Math.max(...cs.map(v => v.x));
+      const minV = Math.min(...cs.map(v => v.y)), maxV = Math.max(...cs.map(v => v.y));
+      let fw = (maxU - minU) * 1.34, fh = (maxV - minV) * 1.34;
+      if (fw / fh < iw / ih) fw = fh * iw / ih; else fh = fw * ih / iw;
+      const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
+      cam.left = cu - fw / 2; cam.right = cu + fw / 2; cam.top = cv + fh / 2; cam.bottom = cv - fh / 2;
+      cam.updateProjectionMatrix();
+      peR.setSize(iw, ih, false);
+      renderer_pe_render(cam);
+      ctx.drawImage(peR.domElement, ix, iy, iw, ih);
+      // frame, label, scale
+      ctx.save();
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = '#111'; ctx.font = '700 19px Arial'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + 12, y + 17);
+      if (key !== 'iso') {
+        const pxPerM = iw / fw;
+        const mmPerM = pxPerM / (S.W / 420);
+        const raw = 1000 / mmPerM;
+        const sc = PE_SCALES.find(v => v >= raw) || 10000;
+        ctx.font = '600 14px Arial'; ctx.textAlign = 'right';
+        ctx.fillText(`Scale 1:${sc} @ A3`, x + w - 12, y + 17);
+      }
+      ctx.restore();
+      if (key !== 'iso') {
+        const pr = corners.map(v => { const p = v.clone().project(cam); return [ix + (p.x + 1) / 2 * iw, iy + (1 - p.y) / 2 * ih]; });
+        const minX = Math.min(...pr.map(p => p[0])), maxX = Math.max(...pr.map(p => p[0]));
+        const minY = Math.min(...pr.map(p => p[1])), maxY = Math.max(...pr.map(p => p[1]));
+        const wTxt = (key === 'plan' || key === 'front' || key === 'back') ? size.x : size.z;
+        const vTxt = key === 'plan' ? size.z : size.y;
+        const by = Math.min(maxY + 24, iy + ih - 6), lx = Math.max(minX - 24, ix + 6);
+        peDim(ctx, minX, by, maxX, by, wTxt.toFixed(2) + ' m');
+        peDim(ctx, lx, minY, lx, maxY, vTxt.toFixed(2) + ' m');
+      }
+      if (key === 'plan') {   // north arrow
+        const nx = x + w - 50, ny = y + 90;
+        ctx.save(); ctx.fillStyle = '#111'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(nx, ny, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(nx, ny - 20); ctx.lineTo(nx - 9, ny + 14); ctx.lineTo(nx, ny + 7); ctx.lineTo(nx + 9, ny + 14); ctx.closePath(); ctx.fill();
+        ctx.font = '700 16px Arial'; ctx.textAlign = 'center'; ctx.fillText('N', nx, ny - 32);
+        ctx.restore();
+      }
+    }
+    function renderer_pe_render(cam) { peR.render(scene, cam); }
+
+    function peBuildSheet(title) {
+      if (!peR) {
+        peR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        peR.setPixelRatio(1);
+        peR.setClearColor(0xffffff, 1);
+        peR.outputColorSpace = THREE.SRGBColorSpace;
+      }
+      const W = 2100, H = 1485, S = { W, H };
+      const sheet = document.createElement('canvas');
+      sheet.width = W; sheet.height = H;
+      const ctx = sheet.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(20, 20, W - 40, H - 40);
+
+      const saved = { style: state.visualStyle, grid: state.showGrid, edges: state.showEdges, axes: state.showAxes, vm: viewMode, sel: selectedId };
+      let bounds;
+      try {
+        selectedId = null; viewMode = '3d';
+        applyVisualStyle('hidden', true);
+        const prep = () => { scene.background = new THREE.Color(0xffffff); gridHelper.visible = false; axesHelper.visible = false; };
+        prep();
+        bounds = sceneBounds();
+        const aw = W - 80, topH = 700, botH = H - 80 - 130 - topH - 14, gap = 14;
+        const planW = 1100;
+        const cellW = Math.floor((aw - 3 * gap) / 4);
+        peView(ctx, 'iso', [40 + planW + gap, 40, aw - planW - gap, topH], bounds, 'PERSPECTIVE (ISOMETRIC)', S);
+        [['front', 'FRONT ELEVATION'], ['back', 'BACK ELEVATION'], ['left', 'LEFT ELEVATION'], ['right', 'RIGHT ELEVATION']].forEach(([k, lab], i) => {
+          peView(ctx, k, [40 + i * (cellW + gap), 40 + topH + gap, cellW, botH], bounds, lab, S);
+        });
+        viewMode = '2d'; rebuildScene(); prep();
+        peView(ctx, 'plan', [40, 40, planW, topH], bounds, 'FLOOR PLAN', S);
+      } finally {
+        selectedId = saved.sel; viewMode = saved.vm;
+        applyVisualStyle(saved.style, true);
+        state.showGrid = saved.grid; state.showEdges = saved.edges; state.showAxes = saved.axes;
+        rebuildScene(); cadSyncUI();
+      }
+      // title block
+      const ty = H - 40 - 130, tw = W - 80;
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(40, ty, tw, 130);
+      const cols = [0.34, 0.2, 0.14, 0.14, 0.18];
+      const heads = ['PROJECT', 'SHEET', 'DATE', 'SIZE', 'OVERALL SIZE (W × D × H)'];
+      const size = bounds.getSize(new THREE.Vector3());
+      const vals = [title || 'ArchStudio Project', 'PLANS & ELEVATIONS', new Date().toLocaleDateString(), 'A3 landscape', `${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} m`];
+      let cx = 40;
+      cols.forEach((f, i) => {
+        const cw = tw * f;
+        ctx.strokeRect(cx, ty, cw, 130);
+        ctx.fillStyle = '#555'; ctx.font = '600 15px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(heads[i], cx + 12, ty + 12);
+        ctx.fillStyle = '#111'; ctx.font = i === 0 ? '700 34px Arial' : '700 24px Arial';
+        ctx.fillText(vals[i], cx + 12, ty + 52, cw - 24);
+        cx += cw;
+      });
+      ctx.fillStyle = '#777'; ctx.font = '13px Arial'; ctx.textAlign = 'right';
+      ctx.fillText('Generated with ArchStudio 3D Studio · dimensions in metres · scales are approximate', W - 50, H - 36);
+      return {
+        canvas: sheet, bounds,
+        png: sheet.toDataURL('image/png'),
+        jpeg: sheet.toDataURL('image/jpeg', 0.92),
+      };
+    }
+
+    // ---------------- exports ----------------
+    function peDownload(blob, name) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    const peDataToBytes = (u) => { const b = atob(u.split(',')[1]); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+    function peMakePDF(pages) {
+      const enc = new TextEncoder(), chunks = [], offs = [];
+      let len = 0;
+      const push = (b) => { const u = typeof b === 'string' ? enc.encode(b) : b; chunks.push(u); len += u.length; };
+      const obj = (id, fn) => { offs[id] = len; push(`${id} 0 obj\n`); fn(); push('\nendobj\n'); };
+      const n = pages.length;
+      push('%PDF-1.4\n');
+      obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+      obj(2, () => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${n} >>`));
+      pages.forEach((p, i) => {
+        const pid = 3 + 3 * i, cid = pid + 1, iid = pid + 2;
+        obj(pid, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+        const content = `q ${p.w} 0 0 ${p.h} 0 0 cm /Im0 Do Q`;
+        obj(cid, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+        const jpg = peDataToBytes(p.jpeg);
+        obj(iid, () => {
+          push(`<< /Type /XObject /Subtype /Image /Width ${p.pw} /Height ${p.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+          push(jpg); push('\nendstream');
+        });
+      });
+      const xref = len;
+      push(`xref\n0 ${3 * n + 3}\n0000000000 65535 f \n`);
+      for (let id = 1; id < 3 * n + 3; id++) push(String(offs[id]).padStart(10, '0') + ' 00000 n \n');
+      push(`trailer\n<< /Size ${3 * n + 3} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+      return new Blob(chunks, { type: 'application/pdf' });
+    }
+    function peEstimateCanvas() {
+      const est = peCompute();
+      const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#111'; g.textBaseline = 'top';
+      g.font = '700 38px Arial'; g.fillText('BILL OF QUANTITIES & COST ESTIMATE', 70, 70);
+      g.font = '22px Arial'; g.fillStyle = '#444';
+      g.fillText(`${peEls.title.value || 'ArchStudio Project'}  ·  ${new Date().toLocaleDateString()}  ·  Currency: ${peCur}`, 70, 124);
+      const X = [70, 560, 660, 800, 1010];
+      let y = 190;
+      g.fillStyle = '#111'; g.fillRect(70, y, 1100, 40);
+      g.fillStyle = '#fff'; g.font = '700 20px Arial';
+      ['Item', 'Qty', 'Unit', 'Rate', 'Amount'].forEach((h, i) => g.fillText(h, X[i] + 8, y + 10));
+      y += 40; g.font = '19px Arial';
+      est.rows.forEach((r, i) => {
+        g.fillStyle = i % 2 ? '#f3f4f6' : '#fff'; g.fillRect(70, y, 1100, 40);
+        g.fillStyle = '#111';
+        g.fillText(r.item.length > 40 ? r.item.slice(0, 39) + '…' : r.item, X[0] + 8, y + 10);
+        g.fillText(r.qty.toFixed(r.unit === 'no.' ? 0 : 1), X[1] + 8, y + 10);
+        g.fillText(r.unit, X[2] + 8, y + 10);
+        g.fillText(peMoney(r.rate), X[3] + 8, y + 10);
+        g.fillText(peMoney(r.amount), X[4] + 8, y + 10);
+        y += 40;
+      });
+      y += 14;
+      const line = (lab, val, bold) => {
+        g.font = (bold ? '700 ' : '') + '22px Arial'; g.fillStyle = '#111';
+        g.fillText(lab, X[3] - 150, y); g.fillText(peMoney(val), X[4] + 8, y); y += 38;
+      };
+      line('Sub-total', est.sub);
+      line(`Contingency ${pePct.cont}%`, est.cont);
+      line(`Overheads & profit ${pePct.oh}%`, est.oh);
+      line(`VAT ${pePct.vat}%`, est.vat);
+      g.fillRect(X[3] - 150, y - 6, 520, 2);
+      y += 6; line('TOTAL', est.total, true);
+      g.fillStyle = '#666'; g.font = '16px Arial';
+      g.fillText('Preliminary estimate from 3D model quantities. Rates are editable assumptions; confirm with local supplier prices.', 70, c.height - 90);
+      return c;
+    }
+    function peExportPDF() {
+      const sh = peSheet.canvas, es = peEstimateCanvas();
+      const pdf = peMakePDF([
+        { w: 1191, h: 842, pw: sh.width, ph: sh.height, jpeg: peSheet.jpeg },
+        { w: 595, h: 842, pw: es.width, ph: es.height, jpeg: es.toDataURL('image/jpeg', 0.92) },
+      ]);
+      peDownload(pdf, 'archstudio_plans_and_estimate.pdf');
+    }
+    function peExportCSV() {
+      const e = peCompute();
+      const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+      const lines = [['Item', 'Qty', 'Unit', `Rate (${peCur})`, `Amount (${peCur})`, 'Note'].map(q).join(',')];
+      e.rows.forEach(r => lines.push([q(r.item), r.qty.toFixed(2), r.unit, Math.round(r.rate), Math.round(r.amount), q(r.note)].join(',')));
+      lines.push('', `Sub-total,,,,${Math.round(e.sub)}`, `Contingency ${pePct.cont}%,,,,${Math.round(e.cont)}`,
+        `Overheads & profit ${pePct.oh}%,,,,${Math.round(e.oh)}`, `VAT ${pePct.vat}%,,,,${Math.round(e.vat)}`, `TOTAL,,,,${Math.round(e.total)}`);
+      peDownload(new Blob([lines.join('\n')], { type: 'text/csv' }), 'archstudio_estimate.csv');
+    }
+    function peAddToPlans() {
+      const app = window.__archApp;
+      if (!app) { alert('The plans list is not available.'); return; }
+      const e = peCompute();
+      const b = peSheet.bounds.getSize(new THREE.Vector3());
+      const small = document.createElement('canvas');
+      small.width = 1400; small.height = Math.round(1400 * peSheet.canvas.height / peSheet.canvas.width);
+      small.getContext('2d').drawImage(peSheet.canvas, 0, 0, small.width, small.height);
+      const title = peEls.title.value.trim() || 'ArchStudio Project';
+      app.state.plans.unshift({
+        id: 'plan-' + Date.now(), title, code: `ARC-${Math.floor(100 + Math.random() * 900)}`,
+        category: peEls.cat.value, status: 'Concept',
+        dimensions: `${b.x.toFixed(1)} m × ${b.z.toFixed(1)} m`, area: Math.round(b.x * b.z),
+        floors: '1', costUSD: Math.round(e.total / peFx()), plotSize: '—',
+        notes: 'Generated from the 3D Studio: floor plan, four elevations and a perspective view.',
+        createdAt: new Date().toLocaleDateString(),
+        fileData: small.toDataURL('image/jpeg', 0.85), fileType: 'image', videoData: null, videoUrl: null, rooms: [],
+      });
+      app.saveState(); app.render();
+      app.showToast(`Added "${title}" to Plans`);
+      peClose();
+    }
+
+    // ---------------- modal UI ----------------
+    function peClose() { peEls.modal.style.display = 'none'; }
+    function peGenerate() {
+      peEls.status.textContent = 'Drawing plans from the 3D model...';
+      setTimeout(() => {
+        try {
+          peSheet = peBuildSheet(peEls.title.value.trim());
+          peEls.img.src = peSheet.png;
+          peEls.status.textContent = 'Floor plan, four elevations and a perspective view, with overall dimensions.';
+        } catch (err) { peEls.status.textContent = 'Could not draw the sheet: ' + err.message; console.error(err); }
+      }, 30);
+    }
+    function peRenderEstimate() {
+      const e = peCompute();
+      const body = e.rows.map(r => `<tr><td>${r.item}<div class="pe-note">${r.note}</div></td><td class="r">${r.qty.toFixed(r.unit === 'no.' ? 0 : 1)}</td><td>${r.unit}</td>
+        <td class="r"><input type="number" min="0" step="any" data-rate="${r.id}" value="${Math.round(r.rate * 100) / 100}"></td><td class="r" data-amt="${r.id}">${peMoney(r.amount)}</td></tr>`).join('');
+      peEls.est.innerHTML = `<table class="pe-table"><thead><tr><th>Item</th><th class="r">Qty</th><th>Unit</th><th class="r">Rate (${peCur})</th><th class="r">Amount</th></tr></thead><tbody>${body || '<tr><td colspan="5">No measurable objects in the model yet.</td></tr>'}</tbody></table>
+        <div class="pe-tot">
+          <div><span>Sub-total</span><b id="pe-sub"></b></div>
+          <div><span>Contingency <input type="number" data-pct="cont" value="${pePct.cont}">%</span><b id="pe-cont"></b></div>
+          <div><span>Overheads &amp; profit <input type="number" data-pct="oh" value="${pePct.oh}">%</span><b id="pe-oh"></b></div>
+          <div><span>VAT <input type="number" data-pct="vat" value="${pePct.vat}">%</span><b id="pe-vat"></b></div>
+          <div class="grand"><span>TOTAL</span><b id="pe-total"></b></div>
+        </div>`;
+      peUpdateTotals();
+      peEls.est.querySelectorAll('[data-rate]').forEach(inp => inp.oninput = () => { peRateOv[inp.dataset.rate] = (parseFloat(inp.value) || 0) / peFx(); peUpdateTotals(); });
+      peEls.est.querySelectorAll('[data-pct]').forEach(inp => inp.oninput = () => { pePct[inp.dataset.pct] = parseFloat(inp.value) || 0; peUpdateTotals(); });
+    }
+    function peUpdateTotals() {
+      const e = peCompute();
+      e.rows.forEach(r => { const td = peEls.est.querySelector(`[data-amt="${r.id}"]`); if (td) td.textContent = peMoney(r.amount); });
+      const set = (id, v) => { const el = peEls.est.querySelector('#' + id); if (el) el.textContent = peMoney(v); };
+      set('pe-sub', e.sub); set('pe-cont', e.cont); set('pe-oh', e.oh); set('pe-vat', e.vat); set('pe-total', e.total);
+    }
+    function peTab(name) {
+      peEls.modal.querySelectorAll('.pe-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
+      peEls.sheetPane.style.display = name === 'sheet' ? '' : 'none';
+      peEls.estPane.style.display = name === 'est' ? '' : 'none';
+      if (name === 'est') peRenderEstimate();
+    }
+    function peOpen(tab) {
+      if (!peReady) return;
+      const app = window.__archApp;
+      if (app && app.state && app.state.currency) { peCur = app.state.currency; peEls.cur.value = peCur; }
+      peEls.modal.style.display = 'flex';
+      peTab(tab || 'sheet');
+      if (!peSheet || peEls.dirty) { peGenerate(); peEls.dirty = false; }
+    }
+    function peInit() {
+      const st = document.createElement('style');
+      st.textContent = `
+#pe-modal { position:fixed; inset:0; z-index:1100; background:rgba(8,12,18,.72); display:none; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif; }
+#pe-box { background:#232c38; color:#e5ecf4; border:1px solid #46546a; border-radius:8px; width:min(1280px,100%); height:min(860px,100%); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+#pe-box .pe-head, #pe-box .bar { flex-shrink:0; }
+#pe-box .pe-head { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#161d27; border-bottom:1px solid #394558; }
+#pe-box .pe-head h3 { font-size:14px; font-weight:700; margin-right:8px; }
+.pe-tab { padding:5px 14px; border-radius:4px; cursor:pointer; font-size:12px; color:#aeb9c8; }
+.pe-tab.on { background:#2b5da8; color:#fff; }
+#pe-box .pe-x { margin-left:auto; cursor:pointer; font-size:20px; line-height:1; padding:0 8px; color:#aeb9c8; }
+#pe-box .bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid #394558; font-size:12px; }
+#pe-box .bar input, #pe-box .bar select { background:#1d2530; color:#e5ecf4; border:1px solid #46546a; border-radius:3px; height:26px; padding:0 8px; font-size:12px; }
+#pe-box .btn { height:26px; padding:0 12px; border-radius:3px; border:1px solid #46546a; background:#2f3a49; color:#e5ecf4; cursor:pointer; font-size:12px; }
+#pe-box .btn:hover { background:#3c4b60; }
+#pe-box .btn.pri { background:#2b5da8; border-color:#4a90e2; }
+#pe-box .pane { flex:1; overflow:auto; padding:12px 14px; }
+#pe-box .pe-img { width:100%; background:#fff; border-radius:3px; display:block; }
+#pe-status { font-size:11px; color:#8fa0b5; }
+.pe-table { width:100%; border-collapse:collapse; font-size:12px; }
+.pe-table th { text-align:left; padding:6px 8px; background:#161d27; color:#aeb9c8; font-weight:600; }
+.pe-table td { padding:6px 8px; border-bottom:1px solid #394558; vertical-align:top; }
+.pe-table .r, .pe-table th.r { text-align:right; }
+.pe-table input { width:90px; text-align:right; background:#1d2530; color:#e5ecf4; border:1px solid #46546a; border-radius:3px; height:24px; padding:0 6px; }
+.pe-note { font-size:10px; color:#8fa0b5; margin-top:2px; }
+.pe-tot { margin:14px 0 0 auto; width:min(420px,100%); font-size:13px; }
+.pe-tot div { display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-bottom:1px solid #394558; }
+.pe-tot input { width:52px; margin:0 4px; background:#1d2530; color:#e5ecf4; border:1px solid #46546a; border-radius:3px; height:22px; text-align:right; }
+.pe-tot .grand { font-size:16px; font-weight:700; background:#2b3544; }`;
+      document.head.appendChild(st);
+      const m = document.createElement('div');
+      m.id = 'pe-modal';
+      m.innerHTML = `<div id="pe-box">
+        <div class="pe-head"><h3>Plans &amp; Estimate</h3><div class="pe-tab on" data-tab="sheet">Plan sheet</div><div class="pe-tab" data-tab="est">Cost estimate</div><div class="pe-x" id="pe-close">×</div></div>
+        <div class="bar">
+          <label>Project <input id="pe-title" value="ArchStudio Project" style="width:200px"></label>
+          <label>Currency <select id="pe-cur"><option>USD</option><option>KES</option></select></label>
+          <button class="btn" id="pe-regen">Redraw from model</button>
+          <button class="btn" id="pe-png">Download PNG</button>
+          <button class="btn" id="pe-pdf">Download PDF (plans + estimate)</button>
+          <button class="btn" id="pe-csv">Download estimate CSV</button>
+          <span style="margin-left:auto"></span>
+          <label>Category <select id="pe-cat"><option>Bedsitter</option><option>1 Bedroom</option><option selected>2 Bedroom</option><option>3 Bedroom</option><option>4 Bedroom</option><option>Flats / Apartments</option></select></label>
+          <button class="btn pri" id="pe-add">Add to Plans</button>
+        </div>
+        <div class="pane" id="pe-sheet-pane"><div id="pe-status"></div><img class="pe-img" id="pe-img" alt="Plan sheet"></div>
+        <div class="pane" id="pe-est-pane" style="display:none"><div id="pe-est"></div></div>
+      </div>`;
+      studioRoot.appendChild(m);
+      Object.assign(peEls, { modal: m, title: m.querySelector('#pe-title'), cur: m.querySelector('#pe-cur'), cat: m.querySelector('#pe-cat'),
+        status: m.querySelector('#pe-status'), img: m.querySelector('#pe-img'), sheetPane: m.querySelector('#pe-sheet-pane'),
+        estPane: m.querySelector('#pe-est-pane'), est: m.querySelector('#pe-est'), dirty: false });
+      m.querySelectorAll('.pe-tab').forEach(t => t.onclick = () => peTab(t.dataset.tab));
+      m.querySelector('#pe-close').onclick = peClose;
+      m.addEventListener('mousedown', (e) => { if (e.target === m) peClose(); });
+      m.addEventListener('keydown', (e) => e.stopPropagation());
+      m.querySelector('#pe-regen').onclick = peGenerate;
+      m.querySelector('#pe-png').onclick = () => { if (peSheet) peDownload(new Blob([peDataToBytes(peSheet.png)], { type: 'image/png' }), 'archstudio_plan_sheet.png'); };
+      m.querySelector('#pe-pdf').onclick = () => { if (peSheet) peExportPDF(); };
+      m.querySelector('#pe-csv').onclick = peExportCSV;
+      m.querySelector('#pe-add').onclick = () => { if (peSheet) peAddToPlans(); };
+      peEls.cur.onchange = () => { peCur = peEls.cur.value; peRenderEstimate(); };
+      peEls.title.onchange = () => { if (peSheet) peGenerate(); };
+      // entry points
+      const b = document.getElementById('cad-plans');
+      if (b) b.onclick = () => peOpen('sheet');
+      MENUS.render.unshift(['Plans & Estimate...', () => peOpen('sheet')], ['Cost Estimate...', () => peOpen('est')]);
+      peReady = true;
+    }
+
     renderMaterials();
     renderLayers();
     cadInit();
+    peInit();
     rebuildScene();
     setViewPreset('SW Isometric', true);
 

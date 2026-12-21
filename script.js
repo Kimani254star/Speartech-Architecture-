@@ -1509,4 +1509,5 @@ function init() {
   render();
 }
 
+window.__archApp = { get state() { return state; }, saveState, render, showToast, KES_RATE };
 window.addEventListener('DOMContentLoaded', init);
