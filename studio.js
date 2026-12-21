@@ -1015,6 +1015,7 @@
       document.getElementById('ent-dims').textContent =
         isBoxLike(obj) ? `${obj.w.toFixed(2)} × ${obj.h.toFixed(2)} × ${obj.d.toFixed(2)} m`
         : (obj.kind === 'window' || obj.kind === 'door') ? `${obj.w.toFixed(2)} × ${obj.h.toFixed(2)} m opening`
+        : obj.kind === 'item' ? `${obj.w.toFixed(2)} × ${obj.d.toFixed(2)} × ${obj.h.toFixed(2)} m item`
         : obj.kind === 'roof' ? `${obj.w.toFixed(2)} × ${obj.d.toFixed(2)} m · ${obj.pitch || ROOF_PITCH}° ${obj.style || 'gable'}`
         : obj.kind === 'text' ? `"${obj.text}" · ${(obj.size || 1.2).toFixed(2)} m high`
         : 'Edge';
@@ -1132,6 +1133,16 @@
           continue;
         }
 
+        if (obj.kind === 'item') {
+          const ig = buildItemGroup(obj.itemType, { selected: obj.id === selectedId, hidden: state.hiddenLine, edges: state.showEdges });
+          ig.position.set(obj.x, obj.y, obj.z);
+          ig.rotation.y = obj.rot || 0;
+          ig.scale.setScalar(obj.s || 1);
+          ig.traverse(n => { n.userData.id = obj.id; });
+          modelGroup.add(ig);
+          continue;
+        }
+
         if (obj.kind === 'text') {
           modelGroup.add(buildText3D(obj, obj.id === selectedId));
           continue;
@@ -1193,6 +1204,7 @@
       }
       updateEntityInfo();
       if (typeof cadSceneChanged === 'function') cadSceneChanged();
+      if (typeof itemsSelChanged === 'function') itemsSelChanged();
     }
 
     function renderMaterials() {
@@ -1373,7 +1385,7 @@
       if (currentTool === 'move' && hitId) {
         const obj = state.objects.find(x => x.id === hitId);
         const pt = new THREE.Vector3();
-        if (obj && (isBoxLike(obj) || obj.kind === 'roof') && raycaster.ray.intersectPlane(groundPlane, pt)) {
+        if (obj && (isBoxLike(obj) || obj.kind === 'roof' || obj.kind === 'item') && raycaster.ray.intersectPlane(groundPlane, pt)) {
           selectedId = hitId;
           dragMode = 'move';
           dragStart = { x: pt.x, z: pt.z };
@@ -2117,6 +2129,7 @@
         case 'UNDO': case 'U': undo(); break;
         case 'REDO': redo(); break;
         case 'RENDER': openRenderModal(); break;
+        case 'ITEMS': case 'LIBRARY': case 'INSERT': itemsToggle(true); break;
         case 'PLANS': case 'PLOT': peOpen('sheet'); break;
         case 'ESTIMATE': case 'COST': case 'QTO': peOpen('est'); break;
         case 'PLAN': setViewMode('2d'); break;
@@ -2134,7 +2147,7 @@
           break;
         }
         case 'HELP': case '?':
-          cmdLog('Commands: 3DORBIT PAN ZOOM E · WALL WINDOW DOOR ROOF · LINE RECT CIRCLE · PRESSPULL MOVE ERASE · VISUALSTYLES · VIEW SW · PLANS · ESTIMATE · RENDER · UNDO');
+          cmdLog('Commands: 3DORBIT PAN ZOOM E · WALL WINDOW DOOR ROOF · LINE RECT CIRCLE · PRESSPULL MOVE ERASE · VISUALSTYLES · VIEW SW · ITEMS · PLANS · ESTIMATE · RENDER · UNDO');
           break;
         default: cmdLog(`Unknown command "${c}". Type HELP for a list.`);
       }
@@ -2466,6 +2479,7 @@
         else if (o.kind === 'window') { add('win', 'Windows (glazed, with frame)', 'm²', 120, o.w * o.h); if (o.hostId && wallIds.has(o.hostId)) openings += o.w * o.h; }
         else if (o.kind === 'door') { add('door', 'Doors (timber, with frame)', 'no.', 260, 1); if (o.hostId && wallIds.has(o.hostId)) openings += o.w * o.h; }
         else if (o.kind === 'roof') add('roof', 'Roof covering and structure', 'm²', 42, o.w * o.d / Math.cos((o.pitch || 30) * Math.PI / 180));
+        else if (o.kind === 'item' && ITEM_MAP[o.itemType]) { const d = ITEM_MAP[o.itemType]; add('item:' + d.id, d.name + ' (' + d.cat + ')', 'no.', d.price, 1); Q['item:' + d.id].isItem = true; }
         else if (o.kind === 'box') {
           const n = String(o.name || '').toLowerCase();
           const vol = o.w * o.h * o.d, area = o.w * o.d;
@@ -2481,7 +2495,7 @@
         }
       }
       if (Q.wall) Q.wall.qty = Math.max(0, Q.wall.qty - openings);
-      for (const id in Q) { Q[id].note = ({ win: `${cnt.win} no.`, door: '', wall: 'net of openings', equip: `${cnt.equip} items` })[id] || `${cnt[id]} element${cnt[id] > 1 ? 's' : ''}`; }
+      for (const id in Q) { if (Q[id].isItem) { Q[id].note = cnt[id] > 1 ? `${cnt[id]} placed` : (Q[id].rate ? '' : 'not costed, set a rate'); continue; } Q[id].note = ({ win: `${cnt.win} no.`, door: '', wall: 'net of openings', equip: `${cnt.equip} items` })[id] || `${cnt[id]} element${cnt[id] > 1 ? 's' : ''}`; }
       return Object.values(Q);
     }
     function peCompute() {
@@ -2596,7 +2610,7 @@
       try {
         selectedId = null; viewMode = '3d';
         applyVisualStyle('hidden', true);
-        const prep = () => { scene.background = new THREE.Color(0xffffff); gridHelper.visible = false; axesHelper.visible = false; };
+        const prep = () => { if (IT.ghost) IT.ghost.visible = false; scene.background = new THREE.Color(0xffffff); gridHelper.visible = false; axesHelper.visible = false; };
         prep();
         bounds = sceneBounds();
         const aw = W - 80, topH = 700, botH = H - 80 - 130 - topH - 14, gap = 14;
@@ -2871,10 +2885,364 @@
       peReady = true;
     }
 
+    // =====================================================================
+    //  Items library: furniture, vehicles, plants and outdoor items you can place
+    // =====================================================================
+    var itemsReady = false;
+    const IT = { panel: null, cat: 'Living', q: '', placing: null, placeRot: 0, ghost: null, thumbs: {}, thumbR: null };
+    const IT_CATS = ['Living', 'Bedroom', 'Kitchen & Bath', 'Vehicles', 'Plants', 'Outdoor'];
+    const C = { wood: 0xb98a5a, dwood: 0x6b4a2b, grey: 0x8b95a5, blue: 0x5b7fa6, white: 0xf1f5f9, steel: 0xaab4c0, black: 0x20242b,
+      green: 0x3f8f4a, dgreen: 0x2f6b3a, lgreen: 0x7bbf5a, trunk: 0x7a5230, glass: 0x9fd3e6, red: 0xc0392b, sky: 0x2f6fb5, cream: 0xe9e1cf, skin: 0xd9a77c };
+
+    const ITEM_DEFS = [
+      // ---- Living ----
+      { id: 'chair', cat: 'Living', name: 'Dining chair', w: 0.45, d: 0.45, h: 0.95, price: 30, build: (B) => {
+        B.box(0.45, 0.05, 0.45, 0, 0.45, 0, C.wood); B.box(0.45, 0.45, 0.04, 0, 0.5, -0.205, C.wood);
+        for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) B.box(0.04, 0.45, 0.04, x, 0, z, C.dwood); } },
+      { id: 'armchair', cat: 'Living', name: 'Armchair', w: 0.85, d: 0.85, h: 0.85, price: 180, build: (B) => {
+        B.box(0.85, 0.3, 0.85, 0, 0.1, 0, C.blue); B.box(0.6, 0.14, 0.6, 0, 0.4, 0.08, C.blue); B.box(0.85, 0.5, 0.2, 0, 0.35, -0.325, C.blue);
+        B.box(0.15, 0.3, 0.7, -0.35, 0.4, 0.05, C.blue); B.box(0.15, 0.3, 0.7, 0.35, 0.4, 0.05, C.blue);
+        for (const [x, z] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) B.box(0.06, 0.1, 0.06, x, 0, z, C.dwood); } },
+      { id: 'sofa', cat: 'Living', name: 'Sofa (3-seater)', w: 2.0, d: 0.9, h: 0.85, price: 650, build: (B) => {
+        B.box(2.0, 0.3, 0.9, 0, 0.1, 0, C.grey); B.box(2.0, 0.5, 0.22, 0, 0.35, -0.34, C.grey);
+        for (const x of [-0.62, 0, 0.62]) B.box(0.6, 0.15, 0.66, x, 0.4, 0.08, 0x9aa5b5);
+        B.box(0.2, 0.32, 0.9, -0.9, 0.4, 0, C.grey); B.box(0.2, 0.32, 0.9, 0.9, 0.4, 0, C.grey);
+        for (const [x, z] of [[-0.9, -0.38], [0.9, -0.38], [-0.9, 0.38], [0.9, 0.38]]) B.box(0.06, 0.1, 0.06, x, 0, z, C.dwood); } },
+      { id: 'coffee', cat: 'Living', name: 'Coffee table', w: 1.1, d: 0.6, h: 0.4, price: 90, build: (B) => {
+        B.box(1.1, 0.05, 0.6, 0, 0.35, 0, C.wood);
+        for (const [x, z] of [[-0.5, -0.25], [0.5, -0.25], [-0.5, 0.25], [0.5, 0.25]]) B.box(0.05, 0.35, 0.05, x, 0, z, C.dwood); } },
+      { id: 'dining', cat: 'Living', name: 'Dining table', w: 1.6, d: 0.9, h: 0.75, price: 280, build: (B) => {
+        B.box(1.6, 0.05, 0.9, 0, 0.7, 0, C.wood);
+        for (const [x, z] of [[-0.72, -0.38], [0.72, -0.38], [-0.72, 0.38], [0.72, 0.38]]) B.box(0.07, 0.7, 0.07, x, 0, z, C.dwood); } },
+      { id: 'roundtable', cat: 'Living', name: 'Round table', w: 1.2, d: 1.2, h: 0.75, price: 200, build: (B) => {
+        B.cyl(0.6, 0.6, 0.05, 0, 0.7, 0, C.wood); B.cyl(0.06, 0.06, 0.7, 0, 0, 0, C.dwood); B.cyl(0.3, 0.3, 0.03, 0, 0, 0, C.dwood); } },
+      { id: 'tvstand', cat: 'Living', name: 'TV stand with TV', w: 1.5, d: 0.4, h: 1.05, price: 140, build: (B) => {
+        B.box(1.5, 0.45, 0.4, 0, 0, 0, C.wood); B.box(0.3, 0.06, 0.18, 0, 0.45, 0, C.black); B.box(1.2, 0.65, 0.05, 0, 0.5, 0, C.black);
+        B.box(1.14, 0.58, 0.01, 0, 0.53, 0.03, 0x24324a); } },
+      { id: 'bookshelf', cat: 'Living', name: 'Bookshelf', w: 0.9, d: 0.32, h: 1.9, price: 150, build: (B) => {
+        B.box(0.03, 1.9, 0.32, -0.435, 0, 0, C.wood); B.box(0.03, 1.9, 0.32, 0.435, 0, 0, C.wood); B.box(0.84, 1.9, 0.02, 0, 0, -0.15, C.dwood);
+        for (const y of [0, 0.45, 0.9, 1.35, 1.87]) B.box(0.84, 0.03, 0.32, 0, y, 0, C.wood);
+        const cols = [C.red, C.blue, C.green, 0xd4a017, C.grey];
+        for (const [i, y] of [0.03, 0.48, 0.93, 1.38].entries()) for (let k = 0; k < 6; k++) B.box(0.05, 0.3 + (k % 3) * 0.03, 0.2, -0.33 + k * 0.07 + (i % 2) * 0.2, y, 0, cols[(k + i) % 5]); } },
+      { id: 'desk', cat: 'Living', name: 'Office desk', w: 1.4, d: 0.7, h: 0.76, price: 220, build: (B) => {
+        B.box(1.4, 0.04, 0.7, 0, 0.72, 0, C.wood); B.box(0.04, 0.72, 0.66, -0.68, 0, 0, C.dwood); B.box(0.4, 0.55, 0.62, 0.46, 0.17, 0, C.dwood);
+        B.box(0.04, 0.72, 0.66, 0.68, 0, 0, C.dwood); B.box(1.3, 0.3, 0.02, 0, 0.42, -0.32, C.dwood); } },
+      // ---- Bedroom ----
+      { id: 'bed1', cat: 'Bedroom', name: 'Single bed', w: 0.95, d: 2.0, h: 0.95, price: 220, build: (B) => {
+        B.box(0.95, 0.22, 2.0, 0, 0.08, 0, C.wood); B.box(0.9, 0.2, 1.92, 0, 0.3, 0.02, C.white); B.box(0.5, 0.1, 0.3, 0, 0.5, -0.74, C.white);
+        B.box(0.9, 0.05, 1.2, 0, 0.5, 0.3, C.blue); B.box(0.95, 0.85, 0.06, 0, 0.1, -0.97, C.dwood); } },
+      { id: 'bed2', cat: 'Bedroom', name: 'Double bed', w: 1.6, d: 2.0, h: 1.0, price: 450, build: (B) => {
+        B.box(1.6, 0.22, 2.0, 0, 0.08, 0, C.wood); B.box(1.54, 0.22, 1.92, 0, 0.3, 0.02, C.white);
+        B.box(0.6, 0.1, 0.32, -0.38, 0.52, -0.74, C.white); B.box(0.6, 0.1, 0.32, 0.38, 0.52, -0.74, C.white);
+        B.box(1.54, 0.05, 1.2, 0, 0.52, 0.3, 0xa7bfd9); B.box(1.6, 0.9, 0.07, 0, 0.1, -0.965, C.dwood); } },
+      { id: 'wardrobe', cat: 'Bedroom', name: 'Wardrobe', w: 1.2, d: 0.6, h: 2.0, price: 380, build: (B) => {
+        B.box(1.2, 2.0, 0.6, 0, 0, 0, C.wood); B.box(0.01, 1.9, 0.02, 0, 0.05, 0.3, C.dwood);
+        B.box(0.03, 0.3, 0.03, -0.06, 0.85, 0.32, C.steel); B.box(0.03, 0.3, 0.03, 0.06, 0.85, 0.32, C.steel); } },
+      { id: 'bedside', cat: 'Bedroom', name: 'Bedside table', w: 0.45, d: 0.4, h: 0.75, price: 60, build: (B) => {
+        B.box(0.45, 0.5, 0.4, 0, 0, 0, C.wood); B.box(0.38, 0.02, 0.01, 0, 0.3, 0.2, C.dwood); B.cyl(0.04, 0.05, 0.12, 0, 0.5, 0, C.steel);
+        B.cyl(0.02, 0.12, 0.13, 0, 0.62, 0, C.cream); } },
+      { id: 'dresser', cat: 'Bedroom', name: 'Dresser', w: 1.2, d: 0.5, h: 0.8, price: 260, build: (B) => {
+        B.box(1.2, 0.8, 0.5, 0, 0, 0, C.wood);
+        for (const y of [0.1, 0.35, 0.6]) { B.box(1.1, 0.01, 0.01, 0, y + 0.1, 0.255, C.dwood); B.box(0.12, 0.02, 0.03, 0, y + 0.03, 0.27, C.steel); } } },
+      // ---- Kitchen & Bath ----
+      { id: 'kcounter', cat: 'Kitchen & Bath', name: 'Kitchen counter with sink', w: 2.4, d: 0.65, h: 1.1, price: 900, build: (B) => {
+        B.box(2.4, 0.85, 0.6, 0, 0, -0.02, C.white); B.box(2.4, 0.05, 0.65, 0, 0.85, 0, 0x3d4652); B.box(0.6, 0.02, 0.4, -0.5, 0.9, 0, C.steel);
+        B.cyl(0.02, 0.02, 0.2, -0.5, 0.9, -0.22, C.steel); for (const x of [-0.6, 0, 0.6]) B.box(0.5, 0.7, 0.01, x + 0.5, 0.06, 0.29, C.steel); } },
+      { id: 'fridge', cat: 'Kitchen & Bath', name: 'Fridge', w: 0.7, d: 0.7, h: 1.8, price: 650, build: (B) => {
+        B.box(0.7, 1.8, 0.7, 0, 0, 0, C.steel); B.box(0.68, 0.01, 0.02, 0, 1.15, 0.35, 0x6b7785);
+        B.box(0.03, 0.4, 0.03, 0.28, 1.25, 0.37, C.black); B.box(0.03, 0.5, 0.03, 0.28, 0.55, 0.37, C.black); } },
+      { id: 'cooker', cat: 'Kitchen & Bath', name: 'Cooker', w: 0.6, d: 0.6, h: 0.92, price: 420, build: (B) => {
+        B.box(0.6, 0.9, 0.6, 0, 0, 0, C.white); B.box(0.5, 0.35, 0.02, 0, 0.2, 0.3, C.black);
+        for (const [x, z] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) B.cyl(0.07, 0.07, 0.02, x, 0.9, z, C.black); } },
+      { id: 'toilet', cat: 'Kitchen & Bath', name: 'Toilet', w: 0.4, d: 0.7, h: 0.8, price: 120, build: (B) => {
+        B.box(0.38, 0.4, 0.18, 0, 0.4, -0.25, C.white); B.cyl(0.19, 0.14, 0.4, 0, 0, 0.07, C.white).scale.z = 1.45; B.cyl(0.2, 0.2, 0.04, 0, 0.4, 0.07, C.cream).scale.z = 1.4; } },
+      { id: 'basin', cat: 'Kitchen & Bath', name: 'Wash basin', w: 0.55, d: 0.45, h: 0.95, price: 90, build: (B) => {
+        B.cyl(0.07, 0.1, 0.7, 0, 0, -0.05, C.white); B.box(0.55, 0.15, 0.45, 0, 0.7, 0, C.white); B.cyl(0.02, 0.02, 0.15, 0, 0.85, -0.18, C.steel); } },
+      { id: 'bathtub', cat: 'Kitchen & Bath', name: 'Bathtub', w: 1.7, d: 0.75, h: 0.58, price: 350, build: (B) => {
+        B.box(1.7, 0.55, 0.75, 0, 0, 0, C.white); B.box(1.5, 0.03, 0.55, 0, 0.54, 0, 0xcfe8f3); B.cyl(0.02, 0.02, 0.18, 0.75, 0.55, 0, C.steel); } },
+      { id: 'shower', cat: 'Kitchen & Bath', name: 'Shower cubicle', w: 0.9, d: 0.9, h: 2.0, price: 280, build: (B) => {
+        B.box(0.9, 0.08, 0.9, 0, 0, 0, C.white); B.box(0.9, 1.9, 0.02, 0, 0.08, 0.44, C.glass, 0.35); B.box(0.02, 1.9, 0.9, 0.44, 0.08, 0, C.glass, 0.35);
+        B.cyl(0.015, 0.015, 1.0, -0.4, 1.0, -0.4, C.steel); B.cyl(0.08, 0.08, 0.02, -0.34, 1.95, -0.34, C.steel); } },
+      // ---- Vehicles ----
+      { id: 'sedan', cat: 'Vehicles', name: 'Car (sedan)', w: 1.8, d: 4.4, h: 1.4, price: 0, build: (B) => {
+        B.box(1.8, 0.5, 4.4, 0, 0.2, 0, C.sky); B.box(1.5, 0.45, 2.2, 0, 0.7, -0.2, C.sky); B.box(1.54, 0.34, 2.0, 0, 0.76, -0.2, C.glass, 0.7);
+        for (const [x, z] of [[-0.9, 1.35], [0.9, 1.35], [-0.9, -1.35], [0.9, -1.35]]) B.wheel(x, z);
+        B.box(0.35, 0.12, 0.05, -0.6, 0.45, 2.2, 0xfff3b0); B.box(0.35, 0.12, 0.05, 0.6, 0.45, 2.2, 0xfff3b0);
+        B.box(0.35, 0.12, 0.05, -0.6, 0.45, -2.2, C.red); B.box(0.35, 0.12, 0.05, 0.6, 0.45, -2.2, C.red); } },
+      { id: 'suv', cat: 'Vehicles', name: 'SUV', w: 1.9, d: 4.7, h: 1.75, price: 0, build: (B) => {
+        B.box(1.9, 0.7, 4.7, 0, 0.25, 0, C.red); B.box(1.8, 0.62, 3.0, 0, 0.95, -0.35, C.red); B.box(1.84, 0.46, 2.8, 0, 1.0, -0.35, C.glass, 0.7);
+        for (const [x, z] of [[-0.95, 1.5], [0.95, 1.5], [-0.95, -1.5], [0.95, -1.5]]) B.wheel(x, z, 0.38, 0.26);
+        B.box(0.4, 0.14, 0.05, -0.62, 0.7, 2.35, 0xfff3b0); B.box(0.4, 0.14, 0.05, 0.62, 0.7, 2.35, 0xfff3b0); } },
+      { id: 'pickup', cat: 'Vehicles', name: 'Pickup truck', w: 2.0, d: 5.3, h: 1.8, price: 0, build: (B) => {
+        B.box(2.0, 0.6, 5.3, 0, 0.3, 0, C.white); B.box(1.85, 0.75, 1.9, 0, 0.9, 0.7, C.white); B.box(1.88, 0.45, 1.7, 0, 1.0, 0.7, C.glass, 0.7);
+        B.box(0.08, 0.35, 2.3, -0.96, 0.9, -1.45, C.white); B.box(0.08, 0.35, 2.3, 0.96, 0.9, -1.45, C.white); B.box(2.0, 0.35, 0.08, 0, 0.9, -2.6, C.white);
+        for (const [x, z] of [[-1.0, 1.6], [1.0, 1.6], [-1.0, -1.5], [1.0, -1.5]]) B.wheel(x, z, 0.4, 0.28); } },
+      { id: 'matatu', cat: 'Vehicles', name: 'Minibus (matatu)', w: 2.0, d: 5.5, h: 2.3, price: 0, build: (B) => {
+        B.box(2.0, 1.7, 5.5, 0, 0.4, 0, C.white); B.box(2.04, 0.55, 4.6, 0, 1.15, -0.25, C.glass, 0.7); B.box(2.02, 0.16, 5.52, 0, 0.8, 0, 0x2c8c3c);
+        B.box(1.8, 0.5, 0.02, 0, 1.2, 2.75, C.glass, 0.7);
+        for (const [x, z] of [[-1.0, 1.7], [1.0, 1.7], [-1.0, -1.7], [1.0, -1.7]]) B.wheel(x, z, 0.4, 0.28); } },
+      { id: 'moto', cat: 'Vehicles', name: 'Motorbike', w: 0.7, d: 1.9, h: 1.1, price: 0, build: (B) => {
+        B.wheel(0, 0.7, 0.3, 0.12); B.wheel(0, -0.7, 0.3, 0.12); B.box(0.2, 0.35, 0.9, 0, 0.35, -0.05, C.red); B.box(0.24, 0.1, 0.55, 0, 0.72, -0.25, C.black);
+        B.box(0.05, 0.6, 0.05, 0, 0.3, 0.6, C.steel); B.box(0.6, 0.05, 0.05, 0, 0.98, 0.55, C.black); B.sph(0.09, 0, 0.8, 0.62, 0xfff3b0); } },
+      // ---- Plants ----
+      { id: 'tree', cat: 'Plants', name: 'Tree', w: 2.6, d: 2.6, h: 4.2, price: 30, build: (B) => {
+        B.cyl(0.15, 0.2, 1.8, 0, 0, 0, C.trunk); B.sph(1.3, 0, 2.9, 0, C.green, 1.05); B.sph(0.9, 0.7, 3.2, 0.3, C.lgreen); B.sph(0.8, -0.6, 2.6, -0.4, C.dgreen); } },
+      { id: 'palm', cat: 'Plants', name: 'Palm tree', w: 3.6, d: 3.6, h: 5.0, price: 70, build: (B) => {
+        B.cyl(0.12, 0.2, 4.3, 0, 0, 0, 0x9a7b55);
+        for (let i = 0; i < 9; i++) { const f = new THREE.Group(); f.rotation.y = i * Math.PI * 2 / 9; B.addTo(f, new THREE.BoxGeometry(0.3, 0.03, 1.8), C.green, 0, 4.25, 0.9, 0.5); B.g.add(f); }
+        B.sph(0.18, 0.1, 4.2, 0.1, C.trunk); } },
+      { id: 'acacia', cat: 'Plants', name: 'Acacia tree', w: 5.0, d: 5.0, h: 4.4, price: 40, build: (B) => {
+        B.cyl(0.18, 0.28, 2.6, 0, 0, 0, C.trunk); B.cyl(0.08, 0.12, 1.0, 0.6, 1.8, 0, C.trunk).rotation.z = -0.8;
+        B.sph(2.5, 0, 3.6, 0, 0x5a8f3c, 0.22); B.sph(1.5, 1.4, 3.4, 0.5, 0x6aa04a, 0.25); } },
+      { id: 'bush', cat: 'Plants', name: 'Bush', w: 1.3, d: 1.3, h: 1.1, price: 8, build: (B) => {
+        B.sph(0.65, 0, 0.55, 0, C.green, 0.85); B.sph(0.45, 0.5, 0.45, 0.2, C.lgreen); B.sph(0.4, -0.4, 0.4, -0.2, C.dgreen); } },
+      { id: 'hedge', cat: 'Plants', name: 'Hedge', w: 3.0, d: 0.6, h: 1.0, price: 20, build: (B) => {
+        B.box(3.0, 0.9, 0.6, 0, 0, 0, C.dgreen); for (let i = 0; i < 6; i++) B.sph(0.34, -1.25 + i * 0.5, 0.9, 0, C.green, 0.6); } },
+      { id: 'pot', cat: 'Plants', name: 'Potted plant', w: 0.5, d: 0.5, h: 0.9, price: 12, build: (B) => {
+        B.cyl(0.2, 0.14, 0.3, 0, 0, 0, 0xb5651d); B.cyl(0.18, 0.18, 0.02, 0, 0.3, 0, 0x3b2a1a);
+        for (let i = 0; i < 5; i++) { const a = i * 1.26; B.sph(0.14, Math.sin(a) * 0.12, 0.55 + (i % 2) * 0.1, Math.cos(a) * 0.12, C.green, 1.6); } } },
+      { id: 'flowerbed', cat: 'Plants', name: 'Flower bed', w: 2.0, d: 0.8, h: 0.55, price: 25, build: (B) => {
+        B.box(2.0, 0.25, 0.8, 0, 0, 0, 0x5a3d26); const cols = [0xe74c3c, 0xf4d03f, 0xec7fb0, 0x9b59b6, 0xffffff];
+        for (let i = 0; i < 16; i++) { const x = -0.85 + (i % 8) * 0.24, z = i < 8 ? -0.18 : 0.18; B.sph(0.08, x, 0.34, z, C.green, 1); B.sph(0.07, x, 0.46, z, cols[(i * 3) % 5]); } } },
+      { id: 'grass', cat: 'Plants', name: 'Grass patch', w: 2.0, d: 2.0, h: 0.04, price: 15, build: (B) => { B.box(2.0, 0.04, 2.0, 0, 0, 0, 0x5a9e4b); } },
+      // ---- Outdoor ----
+      { id: 'bench', cat: 'Outdoor', name: 'Garden bench', w: 1.6, d: 0.5, h: 0.85, price: 120, build: (B) => {
+        for (const z of [-0.12, 0, 0.12]) B.box(1.6, 0.04, 0.1, 0, 0.45, z, C.wood);
+        B.box(1.6, 0.1, 0.03, 0, 0.62, -0.22, C.wood); B.box(1.6, 0.1, 0.03, 0, 0.77, -0.22, C.wood);
+        B.box(0.06, 0.45, 0.4, -0.75, 0, 0, C.black); B.box(0.06, 0.45, 0.4, 0.75, 0, 0, C.black); B.box(0.06, 0.85, 0.05, -0.75, 0, -0.22, C.black); B.box(0.06, 0.85, 0.05, 0.75, 0, -0.22, C.black); } },
+      { id: 'lamp', cat: 'Outdoor', name: 'Street lamp', w: 0.8, d: 0.3, h: 4.7, price: 220, build: (B) => {
+        B.cyl(0.05, 0.07, 4.6, 0, 0, 0, C.steel); B.box(0.7, 0.05, 0.05, 0.3, 4.55, 0, C.steel); B.box(0.35, 0.1, 0.2, 0.6, 4.5, 0, C.black); B.box(0.3, 0.02, 0.15, 0.6, 4.48, 0, 0xfff3b0); } },
+      { id: 'fence', cat: 'Outdoor', name: 'Fence panel', w: 2.0, d: 0.1, h: 1.8, price: 45, build: (B) => {
+        B.box(0.1, 1.8, 0.1, -0.95, 0, 0, C.dwood); B.box(0.1, 1.8, 0.1, 0.95, 0, 0, C.dwood); B.box(2.0, 0.06, 0.05, 0, 0.4, -0.05, C.dwood); B.box(2.0, 0.06, 0.05, 0, 1.3, -0.05, C.dwood);
+        for (let i = 0; i < 9; i++) B.box(0.14, 1.6, 0.03, -0.8 + i * 0.2, 0.1, 0.02, C.wood); } },
+      { id: 'pool', cat: 'Outdoor', name: 'Swimming pool', w: 6.0, d: 3.0, h: 0.18, price: 6000, build: (B) => {
+        B.box(6.0, 0.15, 3.0, 0, 0, 0, C.cream); B.box(5.4, 0.04, 2.4, 0, 0.14, 0, 0x3ab5e0, 0.85); } },
+      { id: 'tank', cat: 'Outdoor', name: 'Water tank', w: 1.5, d: 1.5, h: 2.0, price: 280, build: (B) => {
+        B.cyl(0.75, 0.75, 1.9, 0, 0.1, 0, 0x2a5d9f); B.cyl(0.77, 0.77, 0.04, 0, 0.7, 0, 0x234c82); B.cyl(0.77, 0.77, 0.04, 0, 1.3, 0, 0x234c82);
+        B.cyl(0.3, 0.3, 0.1, 0, 2.0, 0, 0x1d4070); B.cyl(0.7, 0.7, 0.1, 0, 0, 0, C.grey); } },
+      { id: 'person', cat: 'Outdoor', name: 'Person (scale figure)', w: 0.55, d: 0.3, h: 1.75, price: 0, build: (B) => {
+        B.cyl(0.07, 0.07, 0.8, -0.09, 0, 0, 0x2b3445); B.cyl(0.07, 0.07, 0.8, 0.09, 0, 0, 0x2b3445); B.box(0.4, 0.6, 0.22, 0, 0.8, 0, C.blue);
+        B.box(0.08, 0.55, 0.08, -0.24, 0.85, 0, C.blue); B.box(0.08, 0.55, 0.08, 0.24, 0.85, 0, C.blue); B.sph(0.12, 0, 1.62, 0, C.skin); } },
+    ];
+    const ITEM_MAP = Object.fromEntries(ITEM_DEFS.map(d => [d.id, d]));
+
+    function buildItemGroup(type, o = {}) {
+      const def = ITEM_MAP[type];
+      const g = new THREE.Group();
+      if (!def) return g;
+      const mats = new Map();
+      const mat = (c, op = 1) => {
+        const k = c + '|' + op;
+        if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({
+          color: o.hidden ? (op < 1 ? 0xe0f2fe : 0xf8fafc) : c, roughness: 0.7, metalness: 0.05,
+          transparent: op < 1 || !!o.ghost, opacity: o.ghost ? Math.min(op, 0.55) : op, depthWrite: !o.ghost,
+          emissive: o.selected ? 0x1d4ed8 : 0x000000, emissiveIntensity: o.selected ? 0.25 : 0 }));
+        return mats.get(k);
+      };
+      const edgeMat = new THREE.LineBasicMaterial({ color: o.selected ? 0x38bdf8 : 0x0a0f18 });
+      const addTo = (parent, geom, c, x, y, z, rx, op = 1) => {
+        const m = new THREE.Mesh(geom, mat(c, op));
+        m.position.set(x, y, z); if (rx) m.rotation.x = rx;
+        m.castShadow = !o.ghost; m.receiveShadow = true;
+        if (o.edges && !o.ghost && geom.type !== 'SphereGeometry' && op >= 1) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom, 25), edgeMat));
+        parent.add(m); return m;
+      };
+      const B = {
+        g, addTo,
+        box: (w, h, d, x, y, z, c, op) => addTo(g, new THREE.BoxGeometry(w, h, d), c, x, y + h / 2, z, 0, op),
+        cyl: (rt, rb, h, x, y, z, c, op) => addTo(g, new THREE.CylinderGeometry(rt, rb, h, 18), c, x, y + h / 2, z, 0, op),
+        sph: (r, x, y, z, c, sy = 1, op) => { const m = addTo(g, new THREE.SphereGeometry(r, 14, 10), c, x, y, z, 0, op); m.scale.y = sy; return m; },
+        wheel: (x, z, r = 0.33, wd = 0.22) => { const m = addTo(g, new THREE.CylinderGeometry(r, r, wd, 18), 0x1a1a1a, x, r, z); m.rotation.z = Math.PI / 2; return m; },
+      };
+      def.build(B);
+      return g;
+    }
+
+    // ---- thumbnails ----
+    function itemThumb(type) {
+      if (IT.thumbs[type]) return IT.thumbs[type];
+      if (!IT.thumbR) {
+        IT.thumbR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        IT.thumbR.setPixelRatio(1); IT.thumbR.setSize(176, 120, false); IT.thumbR.setClearColor(0xe3e9f1, 1);
+        IT.thumbS = new THREE.Scene();
+        IT.thumbS.add(new THREE.HemisphereLight(0xffffff, 0x8892a6, 1.0));
+        const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(-3, 6, 5); IT.thumbS.add(dl);
+        IT.thumbC = new THREE.PerspectiveCamera(30, 176 / 120, 0.1, 200);
+      }
+      const g = buildItemGroup(type, { edges: true });
+      IT.thumbS.add(g);
+      const box = new THREE.Box3().setFromObject(g);
+      const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+      const dist = r / Math.sin(15 * Math.PI / 180) * 0.95;
+      IT.thumbC.position.copy(c).add(new THREE.Vector3(-0.8, 0.7, 1).normalize().multiplyScalar(dist));
+      IT.thumbC.lookAt(c);
+      IT.thumbR.render(IT.thumbS, IT.thumbC);
+      const url = IT.thumbR.domElement.toDataURL('image/png');
+      IT.thumbS.remove(g);
+      g.traverse(n => { if (n.geometry) n.geometry.dispose(); });
+      return (IT.thumbs[type] = url);
+    }
+
+    // ---- placing ----
+    function itemsStopPlacing() {
+      IT.placing = null;
+      if (IT.ghost) { scene.remove(IT.ghost); IT.ghost.traverse(n => { if (n.geometry) n.geometry.dispose(); }); IT.ghost = null; }
+      renderer.domElement.style.cursor = '';
+      itemsRender();
+    }
+    function itemsStartPlacing(type) {
+      if (viewMode === '2d') setViewMode('3d');
+      IT.placing = type;
+      if (IT.ghost) { scene.remove(IT.ghost); IT.ghost = null; }
+      IT.ghost = buildItemGroup(type, { ghost: true });
+      IT.ghost.rotation.y = IT.placeRot;
+      IT.ghost.visible = false;
+      scene.add(IT.ghost);
+      renderer.domElement.style.cursor = 'crosshair';
+      say(`Placing ${ITEM_MAP[type].name}: click in the model to place. [ and ] rotate, Esc to stop.`);
+      itemsRender();
+    }
+    function itemsPoint(e) {
+      updatePointer(e);
+      const hits = raycaster.intersectObjects(modelGroup.children, true).filter(h => h.object.isMesh && h.face);
+      for (const h of hits) {
+        const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+        if (n.y > 0.85) return h.point.clone();
+        break;
+      }
+      const pt = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(groundPlane, pt) ? pt : null;
+    }
+    function itemsRotateSel(deg) {
+      if (IT.placing) { IT.placeRot += deg * Math.PI / 180; if (IT.ghost) IT.ghost.rotation.y = IT.placeRot; return; }
+      const o = findObj(selectedId);
+      if (o && o.kind === 'item') { o.rot = (o.rot || 0) + deg * Math.PI / 180; pushHistory(); rebuildScene(); }
+    }
+    function itemsScaleSel(f) {
+      const o = findObj(selectedId);
+      if (!o || o.kind !== 'item') return;
+      const d = ITEM_MAP[o.itemType];
+      o.s = Math.min(3, Math.max(0.3, (o.s || 1) * f));
+      o.w = d.w * o.s; o.h = d.h * o.s; o.d = d.d * o.s;
+      pushHistory(); rebuildScene();
+    }
+    function itemsDupSel() {
+      const o = findObj(selectedId);
+      if (!o || o.kind !== 'item') return;
+      const c = { ...o, id: uid(), x: o.x + o.w + 0.2 };
+      state.objects.push(c); selectedId = c.id; pushHistory(); rebuildScene();
+    }
+    function itemsDelSel() {
+      const o = findObj(selectedId);
+      if (!o || o.kind !== 'item') return;
+      state.objects = state.objects.filter(x => x.id !== o.id); selectedId = null; pushHistory(); rebuildScene();
+    }
+    function itemsSelChanged() {
+      if (!itemsReady || !IT.panel || getComputedStyle(IT.panel).display === 'none') return;
+      const o = findObj(selectedId);
+      const bar = IT.panel.querySelector('#it-sel');
+      const on = !!o && o.kind === 'item';
+      bar.style.display = on ? '' : 'none';
+      if (on) IT.panel.querySelector('#it-sel-name').textContent = `${o.name} · ${(o.s || 1).toFixed(2)}×`;
+    }
+
+    // ---- panel ----
+    function itemsRender() {
+      const grid = IT.panel.querySelector('#it-grid');
+      IT.panel.querySelectorAll('.it-cat').forEach(b => b.classList.toggle('on', b.dataset.cat === IT.cat && !IT.q));
+      const q = IT.q.trim().toLowerCase();
+      const list = ITEM_DEFS.filter(d => q ? d.name.toLowerCase().includes(q) : d.cat === IT.cat);
+      grid.innerHTML = list.map(d => `<div class="it-card${IT.placing === d.id ? ' on' : ''}" data-id="${d.id}" title="Click, then click in the model to place">
+        <img src="${itemThumb(d.id)}" alt="${d.name}"><div class="n">${d.name}</div><div class="s">${d.w.toFixed(1)} × ${d.d.toFixed(1)} × ${d.h.toFixed(1)} m</div></div>`).join('') || '<div style="padding:10px;color:#8fa0b5">No items match.</div>';
+      grid.querySelectorAll('.it-card').forEach(c => c.onclick = () => (IT.placing === c.dataset.id ? itemsStopPlacing() : itemsStartPlacing(c.dataset.id)));
+      itemsSelChanged();
+    }
+    function itemsToggle(show) {
+      if (!itemsReady) return;
+      const on = show == null ? getComputedStyle(IT.panel).display === 'none' : show;
+      IT.panel.style.display = on ? 'flex' : 'none';
+      if (on) itemsRender(); else if (IT.placing) itemsStopPlacing();
+      const b = document.getElementById('cad-items'); if (b) b.classList.toggle('on', on);
+    }
+    function itemsInit() {
+      const st = document.createElement('style');
+      st.textContent = `
+#it-panel { position:absolute; left:10px; top:34px; bottom:12px; width:318px; z-index:20; display:none; flex-direction:column; background:rgba(35,44,56,.97); border:1px solid #46546a; border-radius:6px; color:#e5ecf4; font:12px Inter,system-ui,sans-serif; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+#it-panel .hd { display:flex; align-items:center; padding:8px 10px; border-bottom:1px solid #394558; font-weight:700; }
+#it-panel .hd span.x { margin-left:auto; cursor:pointer; font-size:18px; line-height:1; color:#aeb9c8; }
+#it-panel .search { padding:8px 10px 4px; } #it-panel .search input { width:100%; height:26px; padding:0 8px; background:#1d2530 !important; color:#e5ecf4; border:1px solid #46546a; border-radius:3px; }
+#it-panel .cats { display:flex; flex-wrap:wrap; gap:4px; padding:4px 10px 8px; }
+#it-panel .it-cat { padding:3px 9px; border-radius:11px; background:#2f3a49; color:#c3cdd9; cursor:pointer; font-size:11px; }
+#it-panel .it-cat.on { background:#2b5da8; color:#fff; }
+#it-grid { flex:1; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px 10px 10px; align-content:start; }
+.it-card { background:#2b3544; border:1px solid #3c4859; border-radius:5px; padding:5px; cursor:pointer; }
+.it-card:hover { border-color:#4a90e2; } .it-card.on { border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8; background:#26466f; }
+.it-card img { width:100%; border-radius:3px; display:block; } .it-card .n { font-weight:600; margin-top:4px; } .it-card .s { font-size:10px; color:#8fa0b5; }
+#it-sel { border-top:1px solid #394558; padding:8px 10px; display:none; }
+#it-sel .row { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+#it-sel button, #it-panel .foot button { height:24px; padding:0 9px; border-radius:3px; border:1px solid #46546a; background:#2f3a49; color:#e5ecf4; cursor:pointer; font-size:11px; }
+#it-sel button:hover, #it-panel .foot button:hover { background:#3c4b60; }
+#it-panel .foot { border-top:1px solid #394558; padding:6px 10px; color:#8fa0b5; font-size:10px; line-height:1.4; }`;
+      document.head.appendChild(st);
+      const p = document.createElement('div');
+      p.id = 'it-panel';
+      p.innerHTML = `<div class="hd">Items library <span class="x" id="it-x">×</span></div>
+        <div class="search"><input id="it-q" placeholder="Search items (sofa, car, tree...)"></div>
+        <div class="cats">${IT_CATS.map(c => `<div class="it-cat" data-cat="${c}">${c}</div>`).join('')}</div>
+        <div id="it-grid"></div>
+        <div id="it-sel"><b id="it-sel-name"></b><div class="row">
+          <button data-a="rl">⟲ Rotate</button><button data-a="rr">⟳ Rotate</button><button data-a="s-">Smaller</button><button data-a="s+">Larger</button>
+          <button data-a="mv">Move</button><button data-a="dup">Duplicate</button><button data-a="del">Delete</button></div></div>
+        <div class="foot">Pick an item, then click in the model to place it (it lands on the ground or on top of a surface). Keys: [ and ] rotate, Esc stops. Items show in plans and in the cost estimate.</div>`;
+      wrap.appendChild(p);
+      IT.panel = p;
+      p.querySelectorAll('.it-cat').forEach(b => b.onclick = () => { IT.cat = b.dataset.cat; IT.q = ''; p.querySelector('#it-q').value = ''; itemsRender(); });
+      p.querySelector('#it-q').oninput = (e) => { IT.q = e.target.value; itemsRender(); };
+      p.querySelector('#it-x').onclick = () => itemsToggle(false);
+      p.addEventListener('pointerdown', e => e.stopPropagation());
+      p.addEventListener('wheel', e => e.stopPropagation());
+      p.querySelector('#it-sel').addEventListener('click', (e) => {
+        const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+        ({ rl: () => itemsRotateSel(-15), rr: () => itemsRotateSel(15), 's-': () => itemsScaleSel(0.9), 's+': () => itemsScaleSel(1.1),
+           mv: () => setTool('move'), dup: itemsDupSel, del: itemsDelSel })[a]();
+      });
+      // ghost follows the pointer
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!IT.placing || !IT.ghost) return;
+        const pt = itemsPoint(e);
+        if (!pt) { IT.ghost.visible = false; return; }
+        IT.ghost.position.set(Math.round(pt.x * 20) / 20, pt.y, Math.round(pt.z * 20) / 20);
+        IT.ghost.visible = true;
+      });
+      // place on click (capture so the normal select / tool handlers don't also run)
+      window.addEventListener('pointerdown', (e) => {
+        if (!IT.placing || e.target !== renderer.domElement || e.button !== 0) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        const pt = itemsPoint(e);
+        if (!pt) return;
+        const d = ITEM_MAP[IT.placing];
+        const id = uid();
+        state.objects.push({ id, name: d.name, kind: 'item', itemType: d.id, x: Math.round(pt.x * 20) / 20, y: pt.y, z: Math.round(pt.z * 20) / 20,
+          rot: IT.placeRot, s: 1, w: d.w, h: d.h, d: d.d, matId: state.activeMatId, layerId: state.activeLayerId });
+        selectedId = id;
+        pushHistory(); rebuildScene();
+      }, true);
+      window.addEventListener('keydown', (e) => {
+        if (!itemsReady || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
+        if (e.key === 'Escape' && IT.placing) { itemsStopPlacing(); return; }
+        if (e.key === '[' || e.key === ']') itemsRotateSel(e.key === '[' ? -15 : 15);
+      });
+      const b = document.getElementById('cad-items');
+      if (b) b.onclick = () => itemsToggle();
+      MENUS.draw && MENUS.draw.unshift(['Items Library...', () => itemsToggle(true)]);
+      itemsReady = true;
+    }
+
     renderMaterials();
     renderLayers();
     cadInit();
     peInit();
+    itemsInit();
     rebuildScene();
     setViewPreset('SW Isometric', true);
 
