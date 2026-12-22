@@ -593,11 +593,12 @@
     const HAZE = new THREE.Color(0xc9dbea);
 
     const isReal = () => state.realistic !== false && !state.hiddenLine && viewMode === '3d';
+    const isDarkTheme = () => document.documentElement.classList.contains('dark');
     function applyRealism() {
       const real = isReal();
       sky.visible = real;
       groundMesh.visible = real;
-      scene.background = real ? null : new THREE.Color(state.paperBg ? 0xffffff : 0x1a212d);
+      scene.background = real ? null : new THREE.Color(state.paperBg ? 0xffffff : (isDarkTheme() ? 0x1a212d : 0xeef2f7));
       scene.fog = real ? new THREE.Fog(HAZE, 90, 260) : null;
       scene.environment = real && envRT ? envRT.texture : null;
       scene.environmentIntensity = 0.55;
@@ -621,6 +622,17 @@
 
     const modelGroup = new THREE.Group();
     scene.add(modelGroup);
+
+    // Follow the app's light / dark mode
+    function applyStudioTheme() {
+      const dark = isDarkTheme();
+      const next = new THREE.GridHelper(200, 100, dark ? 0x3b5578 : 0x94a3b8, dark ? 0x273650 : 0xcbd5e1);
+      gridHelper.geometry.dispose();
+      gridHelper.geometry = next.geometry;
+      applyRealism();
+    }
+    new MutationObserver(applyStudioTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    queueMicrotask(applyStudioTheme);
 
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const raycaster = new THREE.Raycaster();
@@ -2069,14 +2081,14 @@
       for (const [id, color] of tags) if (!state.layers.some(l => l.id === id)) state.layers.push({ id, name: id, visible: true, color });
       const wall = (ax, az, bx, bz, h = 2.6) => {
         const o = makeWallObj({ x: ax, y: 0, z: az }, { x: bx, y: 0, z: bz });
-        Object.assign(o, { h, y: h / 2, matId: 'Color_000', layerId: 'Walls' }); objs.push(o); return o;
+        Object.assign(o, { h, y: h / 2, matId: 'white_plaster', layerId: 'Walls' }); objs.push(o); return o;
       };
       const door = (host, x, z) => objs.push({ id: uid(), name: 'Door', kind: 'door', hostId: host.id, x, y: 1.05, z, w: 0.95, h: 2.1, d: host.d, rot: host.rot, matId: 'Color_000', layerId: 'Walls' });
       const put = (type, x, z, turn = 0, layerId = 'Living', y = 0) => {
         const d = ITEM_MAP[type];
         objs.push({ id: uid(), name: d.name, kind: 'item', itemType: type, x, y, z, rot: turn * Math.PI / 180, s: 1, w: d.w, h: d.h, d: d.d, matId: 'Color_000', layerId });
       };
-      objs.push({ id: uid(), name: 'Oak floor', kind: 'box', x: 0, y: -0.05, z: -2, w: 12, h: 0.1, d: 12, matId: 'pine', layerId: 'Floor', tiled: true });
+      objs.push({ id: uid(), name: 'Oak floor', kind: 'box', x: 0, y: -0.05, z: -2, w: 12, h: 0.1, d: 12, matId: 'whitewash', layerId: 'Floor', tiled: true });
       wall(-6, -8, 6, -8); wall(-6, -8, -6, 4); wall(6, -8, 6, 4, 1.1); wall(-6, 4, 6, 4, 0.9);
       const mid = wall(-6, -4, 6, -4); door(mid, -0.45, -4); door(mid, 5.1, -4);
       const split = wall(-1.4, -8, -1.4, -4); door(split, -1.4, -5);
@@ -2084,8 +2096,8 @@
       put('kitchensink', -4.65, back + 0.33, 0, 'Kitchen'); put('uppers', -4.65, back + 0.2, 0, 'Kitchen');
       put('rangecooker', -2.95, back + 0.33, 0, 'Kitchen'); put('hood', -2.95, back + 0.27, 0, 'Kitchen');
       put('tallunit', -1.76, back + 0.34, 0, 'Kitchen');
-      put('island', -3.8, -1.25, 0, 'Island');
-      for (const x of [-4.5, -3.8, -3.1]) put('barstool', x, -0.4, 180, 'Island');
+      put('angledisland', -3.7, -1.5, 0, 'Island');
+      for (const [x, z, t] of [[-4.85, -0.65, 180], [-4.1, -0.65, 180], [-2.85, -0.45, 151]]) put('barstool', x, z, t, 'Island');
       put('rug', 2.6, -1.8, 0, 'Living', 0.001);
       put('modsofa', 2.9, back + 0.53, 0); put('wallart', 2.9, back + 0.03, 0);
       put('modsofa', 0.65, -1.6, 90); put('coffee', 2.8, -1.7); put('mediaunit', 2.9, 0.15, 180);
@@ -2099,7 +2111,7 @@
     function loadSampleApartment() {
       state.objects = buildSampleApartment(); selectedId = null; state.showCallouts = false; state.paperBg = true; state.showGrid = false;
       pushHistory(); goto3d(); renderLayers(); applyVisualStyle('cad', true); state.showGrid = false; rebuildScene(); cadSyncUI();
-      placeCam({ pos: [6.5, 10.5, 7.5], target: [0, 0, -1.8] }); controls.update();
+      placeCam({ pos: [3.4, 9.2, 5.6], target: [-0.6, 0, -2] }); controls.update();
     }
     document.getElementById('rb-apartment').onclick = loadSampleApartment;
 
@@ -3471,6 +3483,12 @@
       { id: 'island', cat: 'Kitchen & Bath', name: 'Island with breakfast bar', w: 2.3, d: 1.2, h: 1.07, price: 1100, build: (B) => {
         B.box(2.2, 0.86, 0.7, 0, 0, -0.2, C.white); B.box(2.3, 0.05, 0.76, 0, 0.86, -0.2, STONE);
         B.box(2.3, 0.06, 0.45, 0, 1.01, 0.34, OAK); B.box(2.2, 1.01, 0.08, 0, 0, 0.14, C.white); B.box(0.06, 1.01, 0.45, 1.12, 0, 0.34, OAK); } },
+      { id: 'angledisland', cat: 'Kitchen & Bath', name: 'Angled island with breakfast bar', w: 3.3, d: 1.9, h: 1.07, price: 1500, build: (B) => {
+        const wing = (x, z, turn, len) => { const f = new THREE.Group(); f.position.set(x, 0, z); f.rotation.y = turn; B.g.add(f);
+          const part = (w, h, d, y, dz, c) => B.addTo(f, new THREE.BoxGeometry(w, h, d), c, 0, y + h / 2, dz, 0);
+          part(len, 0.86, 0.7, 0, -0.2, C.white); part(len + 0.06, 0.05, 0.76, 0.86, -0.2, STONE);
+          part(len, 1.01, 0.08, 0, 0.14, C.white); part(len + 0.06, 0.06, 0.45, 1.01, 0.34, OAK); };
+        wing(-0.75, 0, 0, 1.6); wing(0.72, 0.32, -0.5, 1.45); } },
       { id: 'kitchensink', cat: 'Kitchen & Bath', name: 'Base units with sink', w: 2.4, d: 0.62, h: 1.25, price: 950, build: (B) => {
         B.box(2.4, 0.08, 0.54, 0, 0, -0.04, C.black); B.box(2.4, 0.78, 0.58, 0, 0.08, -0.02, C.white); doors(B, 2.4, 4, 0.09, 0.76, 0.28, 0.74);
         B.box(2.42, 0.05, 0.64, 0, 0.86, 0, STONE); B.box(2.4, 0.55, 0.02, 0, 0.91, -0.3, STONE);
