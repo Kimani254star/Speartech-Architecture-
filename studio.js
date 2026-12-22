@@ -7,7 +7,7 @@
     const studioHidden = () => studioRoot.classList.contains('hidden');
     const STORAGE_KEY = 'acacia_pro_en_scene_v1';
     const uid = () => Math.random().toString(36).slice(2, 10);
-    const snap = (v) => Math.round(v * 4) / 4;
+    const snap = (v) => (snapLock ? v : Math.round(v * 4) / 4);
 
     // Procedural PBR-ish textures. Pattern layout is the same 64-unit tile as before, drawn at 8x detail.
     const TEX = 512, TS = TEX / 64;
@@ -65,6 +65,122 @@
           ctx.beginPath(); ctx.arc(Math.random() * TEX, Math.random() * TEX, 1 + Math.random() * 4, 0, 6.3); ctx.fill();
         }
         addGrain(ctx, 40, true);
+      } else if (kind === 'wood') {
+        const ph = TEX / 4;
+        for (let r = 0; r < 4; r++) {
+          ctx.fillStyle = shade(hex, 0.88 + Math.random() * 0.24);
+          ctx.fillRect(0, r * ph + 1, TEX, ph - 2);
+          for (let i = 0; i < 26; i++) {
+            ctx.strokeStyle = shade(hex, 0.68 + Math.random() * 0.25); ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+            const y = r * ph + 3 + Math.random() * (ph - 6);
+            ctx.beginPath(); ctx.moveTo(0, y);
+            ctx.bezierCurveTo(TEX * 0.3, y + (Math.random() - 0.5) * 7, TEX * 0.6, y + (Math.random() - 0.5) * 7, TEX, y + (Math.random() - 0.5) * 4);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = shade(hex, 0.42); ctx.fillRect(0, r * ph, TEX, 2);
+          ctx.fillRect(((r * 173) % 400) + 40, r * ph, 2, ph);
+        }
+        addGrain(ctx, 10, false);
+      } else if (kind === 'tile' || kind === 'mosaic') {
+        const n = kind === 'tile' ? 4 : 16, sz = TEX / n, g = kind === 'tile' ? 3 : 1;
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+          ctx.fillStyle = shade(hex, kind === 'tile' ? 0.96 + Math.random() * 0.08 : 0.8 + Math.random() * 0.4);
+          ctx.fillRect(c * sz + g, r * sz + g, sz - 2 * g, sz - 2 * g);
+        }
+        addGrain(ctx, 8, false);
+      } else if (kind === 'checker') {
+        const n = 4, sz = TEX / n;
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { ctx.fillStyle = (r + c) % 2 ? mortar : hex; ctx.fillRect(c * sz, r * sz, sz, sz); }
+        addGrain(ctx, 8, false);
+      } else if (kind === 'terrazzo') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        const cols = ['#8b8f96', '#c9b79c', '#f2efe9', '#5d6168', '#b88a6a', '#a7b4a0'];
+        for (let i = 0; i < 650; i++) {
+          ctx.fillStyle = cols[i % cols.length]; const x = Math.random() * TEX, y = Math.random() * TEX, r = 1.5 + Math.random() * 4.5;
+          ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.4); ctx.lineTo(x - r * 0.8, y + r); ctx.closePath(); ctx.fill();
+        }
+        addGrain(ctx, 8, false);
+      } else if (kind === 'marble') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        const vein = lum(hex) > 128 ? shade(hex, 0.7) : shade(hex, 2.0);
+        for (let i = 0; i < 9; i++) {
+          ctx.strokeStyle = vein; ctx.globalAlpha = 0.25 + Math.random() * 0.35; ctx.lineWidth = 0.8 + Math.random() * 2.4;
+          ctx.beginPath(); let x = Math.random() * TEX, y = 0; ctx.moveTo(x, y);
+          for (let k = 0; k < 8; k++) { x += (Math.random() - 0.5) * 110; y += TEX / 8; ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1; addGrain(ctx, 7, true);
+      } else if (kind === 'granite') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 5000; i++) { ctx.fillStyle = shade(hex, 0.5 + Math.random() * 1.1); ctx.fillRect(Math.random() * TEX, Math.random() * TEX, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+        addGrain(ctx, 18, true);
+      } else if (kind === 'slate') {
+        for (let r = 0; r < 5; r++) { let x = 0; while (x < TEX) { const w = 60 + Math.random() * 120; ctx.fillStyle = shade(hex, 0.8 + Math.random() * 0.35); ctx.fillRect(x + 2, r * TEX / 5 + 2, w - 4, TEX / 5 - 4); x += w; } }
+        addGrain(ctx, 22, true);
+      } else if (kind === 'rooftile') {
+        const rows = 8, h = TEX / rows, w = TEX / 4;
+        for (let r = 0; r < rows; r++) for (let c = -1; c < 5; c++) {
+          const x = c * w + (r % 2) * w / 2;
+          ctx.fillStyle = shade(hex, 0.86 + Math.random() * 0.26); ctx.fillRect(x + 1, r * h, w - 2, h);
+          ctx.fillStyle = shade(hex, 0.55); ctx.fillRect(x + 1, r * h + h - 4, w - 2, 4);
+        }
+        addGrain(ctx, 14, false);
+      } else if (kind === 'corrugated') {
+        const n = 16, w = TEX / n;
+        for (let i = 0; i < n; i++) {
+          const g = ctx.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+          g.addColorStop(0, shade(hex, 0.7)); g.addColorStop(0.5, shade(hex, 1.2)); g.addColorStop(1, shade(hex, 0.7));
+          ctx.fillStyle = g; ctx.fillRect(i * w, 0, w, TEX);
+        }
+        addGrain(ctx, 9, false);
+      } else if (kind === 'thatch') {
+        ctx.fillStyle = shade(hex, 0.7); ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 6500; i++) {
+          ctx.strokeStyle = shade(hex, 0.6 + Math.random() * 0.75); ctx.lineWidth = 1 + Math.random();
+          const x = Math.random() * TEX, y = Math.random() * TEX;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random() - 0.5) * 6, y + 10 + Math.random() * 14); ctx.stroke();
+        }
+        addGrain(ctx, 10, false);
+      } else if (kind === 'sand') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 6000; i++) { ctx.fillStyle = shade(hex, 0.8 + Math.random() * 0.4); ctx.fillRect(Math.random() * TEX, Math.random() * TEX, 1.5, 1.5); }
+        addGrain(ctx, 16, true);
+      } else if (kind === 'gravel' || kind === 'cobble') {
+        ctx.fillStyle = shade(hex, 0.45); ctx.fillRect(0, 0, TEX, TEX);
+        const cnt = kind === 'gravel' ? 520 : 56, rr = kind === 'gravel' ? [3, 8] : [32, 22];
+        for (let i = 0; i < cnt; i++) {
+          ctx.fillStyle = shade(hex, 0.7 + Math.random() * 0.6);
+          const r = rr[0] + Math.random() * rr[1];
+          ctx.beginPath(); ctx.ellipse(Math.random() * TEX, Math.random() * TEX, r, r * (0.7 + Math.random() * 0.3), Math.random() * 3, 0, 6.3); ctx.fill();
+        }
+        addGrain(ctx, 16, false);
+      } else if (kind === 'water') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 70; i++) {
+          ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(0,40,80,0.18)'; ctx.lineWidth = 1 + Math.random() * 2;
+          const y = Math.random() * TEX; ctx.beginPath(); ctx.moveTo(0, y);
+          for (let x = 0; x <= TEX; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.04 + i) * 5);
+          ctx.stroke();
+        }
+      } else if (kind === 'metal') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
+        for (let i = 0; i < 700; i++) { ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'; ctx.fillRect(0, Math.random() * TEX, TEX, 1); }
+        addGrain(ctx, 6, false);
+      } else if (kind === 'plaster') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX); addGrain(ctx, 12, true);
+      } else if (kind === 'concrete') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX); addGrain(ctx, 26, true);
+        ctx.fillStyle = shade(hex, 0.7); ctx.fillRect(TEX / 2 - 1, 0, 2, TEX); ctx.fillRect(0, TEX / 2 - 1, TEX, 2);
+        for (const [x, y] of [[TEX / 4, TEX / 4], [3 * TEX / 4, TEX / 4], [TEX / 4, 3 * TEX / 4], [3 * TEX / 4, 3 * TEX / 4]]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.3); ctx.fill(); }
+      } else if (kind === 'blocks') {
+        const rows = 4, h = TEX / rows, w = TEX / 2;
+        for (let r = 0; r < rows; r++) for (let c = -1; c < 2; c++) {
+          ctx.fillStyle = shade(hex, 0.92 + Math.random() * 0.16); ctx.fillRect(c * w + (r % 2) * w / 2 + 2, r * h + 2, w - 4, h - 4);
+        }
+        addGrain(ctx, 20, true);
+      } else if (kind === 'solid') {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, TEX, TEX);
       } else {
         ctx.fillStyle = hex;
         ctx.fillRect(TS, TS, TEX - 2 * TS, TEX - 2 * TS);
@@ -91,7 +207,99 @@
       return { url, tex, bump };
     }
 
-    const MAT_DEFS = [
+
+    // [id, name, category, texture kind, hex, mortar/second colour, description, roughness, metalness, opacity]
+    const MORE_MATS = [
+      // paint colours (solid)
+      ...[['pure_white','Pure White','#ffffff'],['warm_white','Warm White','#f5f0e6'],['ivory','Ivory','#f3ead3'],['cream','Cream','#efe3c2'],['light_grey','Light Grey','#d4d8de'],['silver_grey','Silver Grey','#b4bac4'],['mid_grey','Mid Grey','#8a919c'],['charcoal','Charcoal','#3d4450'],['jet_black','Jet Black','#1b1e24'],
+        ['brick_paint','Brick Red','#a33b2f'],['crimson','Crimson','#b71c35'],['terracotta_paint','Terracotta','#c8643f'],['coral','Coral','#f0735a'],['rose','Rose','#e8a0b0'],['burgundy','Burgundy','#6e1f2d'],
+        ['orange','Orange','#f28c28'],['amber','Amber','#f2b134'],['sunflower','Sunflower','#f6d338'],['lemon','Lemon','#f5ee7a'],['mustard','Mustard','#c9a227'],['sand_paint','Sand','#d8c08e'],['beige','Beige','#d9c7a5'],
+        ['forest','Forest Green','#2f6b3a'],['emerald','Emerald','#1f9d63'],['olive','Olive','#7a8a3a'],['lime','Lime','#8dcf3f'],['mint','Mint','#a8dcc0'],['sage','Sage','#9caf88'],['teal','Teal','#1f8a8a'],
+        ['navy','Navy','#1f3a68'],['royal_blue','Royal Blue','#2f5fb8'],['sky_blue','Sky Blue','#6fb1e3'],['baby_blue','Baby Blue','#bcd8f0'],['cyan','Cyan','#35b8d6'],['steel_blue','Steel Blue','#5a7fa6'],
+        ['violet','Violet','#7a4fb0'],['lavender','Lavender','#b9a7dc'],['plum','Plum','#5d2a63'],['magenta','Magenta','#c2368f'],
+        ['chocolate','Chocolate','#5b3a29'],['coffee','Coffee','#7b5a44'],['tan','Tan','#b88a5a'],['khaki','Khaki','#b6a775'],['sandstone_paint','Sandstone','#c9a77e']
+      ].map(([id, name, hex]) => [id, name, 'colors', 'solid', hex, hex, 'Paint colour ' + hex.toUpperCase(), 0.75, 0, 1]),
+      // wood
+      ...[['oak','Oak Planks','#b78a54'],['walnut','Walnut','#5f4129'],['teak','Teak','#a0723d'],['mahogany','Mahogany','#6d2f22'],['pine','Pine','#d8b377'],['bamboo','Bamboo','#cdb26a'],['ebony','Ebony','#2b211c'],['whitewash','Whitewashed Wood','#e6dccb'],['cedar','Cedar','#b5693a'],['deck_wood','Dark Timber Deck','#5a4630'],['parquet','Parquet Floor','#a37a4a'],['plywood','Plywood','#d6b98a']
+      ].map(([id, name, hex]) => [id, name, 'wood', 'wood', hex, shade(hex, 0.5).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(v => (+v).toString(16).padStart(2, '0')).join('')), name + ' board', 0.65, 0, 1]),
+      // concrete & plaster
+      ['smooth_conc','Smooth Concrete','concrete','plaster','#b8bcc2','#b8bcc2','Smooth cast concrete',0.85,0,1],
+      ['exposed_conc','Exposed Concrete','concrete','concrete','#9da1a8','#9da1a8','Board-marked concrete with tie holes',0.9,0,1],
+      ['white_plaster','White Plaster','concrete','plaster','#f3f1ec','#f3f1ec','Painted white plaster',0.9,0,1],
+      ['cream_plaster','Cream Plaster','concrete','plaster','#ecdfbf','#ecdfbf','Warm cream plaster',0.9,0,1],
+      ['sand_render','Sand Render','concrete','plaster','#d6c3a0','#d6c3a0','Sand coloured render',0.95,0,1],
+      ['grey_render','Grey Render','concrete','plaster','#a9aeb5','#a9aeb5','Grey cement render',0.95,0,1],
+      ['screed','Polished Screed','concrete','plaster','#8f949b','#8f949b','Polished floor screed',0.4,0,1],
+      ['stucco','Terracotta Stucco','concrete','plaster','#d89b72','#d89b72','Terracotta stucco',0.95,0,1],
+      ['white_block','Whitewashed Block','concrete','blocks','#e9e6df','#c9c6bf','Whitewashed concrete block',0.95,0,1],
+      ['cement_block','Cement Block','concrete','blocks','#a2a6ab','#7d8186','Plain cement block wall',0.95,0,1],
+      // tiles & floors
+      ['tile_white','White Ceramic Tile','tile','tile','#f1f3f5','#c9ced6','Glossy white tile',0.25,0,1],
+      ['tile_cream','Cream Tile','tile','tile','#eadfc5','#c9bd9f','Cream floor tile',0.35,0,1],
+      ['tile_grey','Grey Tile','tile','tile','#9aa1ab','#6c727b','Grey porcelain tile',0.35,0,1],
+      ['tile_black','Black Tile','tile','tile','#22262d','#0f1115','Black tile',0.25,0,1],
+      ['tile_terra','Terracotta Tile','tile','tile','#b9603d','#8e4a30','Terracotta floor tile',0.7,0,1],
+      ['mosaic_blue','Blue Mosaic','tile','mosaic','#3b78b0','#e8edf2','Blue mosaic tile',0.3,0,1],
+      ['checker','Black and White Checker','tile','checker','#f1f3f5','#1f2329','Chequerboard floor',0.3,0,1],
+      ['terrazzo','Terrazzo','tile','terrazzo','#d9d6cf','#d9d6cf','Terrazzo with chips',0.35,0,1],
+      ['marble_white','White Marble','tile','marble','#ecebe8','#ecebe8','Polished white marble',0.15,0,1],
+      ['marble_black','Black Marble','tile','marble','#25272b','#25272b','Polished black marble',0.15,0,1],
+      ['marble_green','Green Marble','tile','marble','#3d6b55','#3d6b55','Polished green marble',0.15,0,1],
+      ['granite','Granite','tile','granite','#6f6a66','#6f6a66','Speckled granite',0.3,0,1],
+      ['slate_tile','Slate Tile','tile','slate','#4a525b','#2b3036','Natural slate',0.6,0,1],
+      ['paving_brick','Paving Brick','tile','brick','#a5553f','#6b6560','Brick paviors',0.9,0,1],
+      // metal & glass
+      ['steel','Steel','metal','metal','#9aa5b1','#9aa5b1','Brushed steel',0.35,0.9,1],
+      ['stainless','Stainless Steel','metal','metal','#c3cad3','#c3cad3','Stainless steel',0.25,0.95,1],
+      ['aluminium','Aluminium','metal','metal','#b9c0c9','#b9c0c9','Anodised aluminium',0.35,0.85,1],
+      ['copper','Copper','metal','metal','#b87333','#b87333','Copper sheet',0.35,0.9,1],
+      ['brass','Brass','metal','metal','#c9a24b','#c9a24b','Brass',0.3,0.9,1],
+      ['zinc','Zinc','metal','metal','#8e99a3','#8e99a3','Zinc cladding',0.45,0.8,1],
+      ['black_steel','Black Steel','metal','metal','#2a2d33','#2a2d33','Powder-coated black steel',0.45,0.7,1],
+      ['corr_iron','Galvanised Iron Sheet','metal','corrugated','#8c97a3','#8c97a3','Corrugated galvanised iron',0.4,0.8,1],
+      ['glass_clear','Clear Glass','metal','solid','#bfe3f0','#bfe3f0','Clear glazing',0.05,0,0.35],
+      ['glass_blue','Blue Glass','metal','solid','#5aa0d0','#5aa0d0','Blue tinted glazing',0.05,0,0.45],
+      ['glass_green','Green Glass','metal','solid','#6cc3a8','#6cc3a8','Green tinted glazing',0.05,0,0.45],
+      ['glass_bronze','Bronze Glass','metal','solid','#b58b5a','#b58b5a','Bronze tinted glazing',0.05,0,0.45],
+      ['mirror','Mirror','metal','solid','#dfe9f1','#dfe9f1','Mirror',0.03,1,1],
+      // roofing
+      ['roof_clay_red','Red Clay Tile','roof','rooftile','#b5532f','#7a3620','Red clay roof tile',0.8,0,1],
+      ['roof_clay_brown','Brown Clay Tile','roof','rooftile','#7a4a32','#4a2c1e','Brown clay roof tile',0.8,0,1],
+      ['roof_terra','Terracotta Tile','roof','rooftile','#cf6d3e','#8e4524','Terracotta roof tile',0.8,0,1],
+      ['roof_concrete','Concrete Roof Tile','roof','rooftile','#7d8187','#4f5359','Concrete roof tile',0.85,0,1],
+      ['roof_shingle','Charcoal Shingle','roof','rooftile','#3a3f47','#1e2127','Asphalt shingle',0.9,0,1],
+      ['roof_iron_red','Red Iron Sheet','roof','corrugated','#a8362b','#a8362b','Red corrugated iron roof',0.45,0.5,1],
+      ['roof_iron_green','Green Iron Sheet','roof','corrugated','#3b7a4f','#3b7a4f','Green corrugated iron roof',0.45,0.5,1],
+      ['roof_iron_blue','Blue Iron Sheet','roof','corrugated','#2f5f9e','#2f5f9e','Blue corrugated iron roof',0.45,0.5,1],
+      ['roof_iron_grey','Grey Iron Sheet','roof','corrugated','#9aa1a9','#9aa1a9','Grey corrugated iron roof',0.45,0.6,1],
+      ['roof_makuti','Makuti Thatch','roof','thatch','#b59a5b','#7a6638','Coastal makuti thatch',1,0,1],
+      ['roof_green','Green Roof','roof','grass','#5a8f3c','#5a8f3c','Planted green roof',1,0,1],
+      // ground & landscape
+      ['lawn','Lawn Grass','ground','grass','#5f9e3f','#5f9e3f','Fresh lawn',1,0,1],
+      ['dry_grass','Dry Grass','ground','grass','#b5ad63','#b5ad63','Dry savannah grass',1,0,1],
+      ['sand','Sand','ground','sand','#e0cf9f','#e0cf9f','Beach sand',1,0,1],
+      ['gravel','Gravel','ground','gravel','#9a9690','#9a9690','Crushed gravel',1,0,1],
+      ['red_soil','Red Soil (murram)','ground','soil','#a2492f','#a2492f','Red murram earth',1,0,1],
+      ['black_soil','Black Cotton Soil','ground','soil','#3b2f2a','#3b2f2a','Black cotton soil',1,0,1],
+      ['mulch','Mulch','ground','soil','#5a3b27','#5a3b27','Garden mulch',1,0,1],
+      ['cobble','Cobblestone','ground','cobble','#8a8d92','#8a8d92','Cobble paving',0.95,0,1],
+      ['paving_slab','Paving Slabs','ground','tile','#b0b3b8','#8b8e93','Concrete paving slabs',0.9,0,1],
+      ['conc_path','Concrete Path','ground','plaster','#c4c6ca','#c4c6ca','Broom-finished concrete',0.9,0,1],
+      ['water','Water','ground','water','#3a9fd0','#3a9fd0','Pool or pond water',0.1,0,0.75],
+      // extra brick and cladding
+      ['sandstone','Sandstone Block','brick','brick','#cfa876','#e5d3b3','Sandstone masonry',0.9,0,1],
+      ['white_brick','White Brick','brick','brick','#e6e2d9','#bdb8ad','White painted brick',0.9,0,1],
+      ['dark_brick','Dark Brick','brick','brick','#5a2e29','#2f2523','Dark engineering brick',0.85,0,1],
+      ['yellow_brick','Yellow Brick','brick','brick','#c9a85a','#d6d3d1','Yellow London stock brick',0.9,0,1],
+      ['limestone','Limestone Block','brick','brick','#d9cfb4','#b3a98f','Limestone masonry',0.9,0,1],
+      ['quarry_stone','Machine-cut Stone','brick','brick','#a89f91','#d3cdc2','Machine-cut quarry stone',0.9,0,1],
+      ['cedar_clad','Cedar Cladding','brick','cladding','#a8683a','#6f4424','Cedar boards',0.7,0,1],
+      ['white_clad','White Cladding','brick','cladding','#eceff2','#b9bec6','White weatherboard',0.6,0,1],
+      ['green_clad','Green Cladding','brick','cladding','#4d6b57','#2c3d32','Green weatherboard',0.6,0,1],
+      ['blue_clad','Blue Cladding','brick','cladding','#46688f','#2a3e57','Blue weatherboard',0.6,0,1],
+    ].map(([id, name, cat, kind, hex, mortar, desc, rough, metal, opacity]) => ({ id, name, cat, kind, hex, mortar, desc, rough, metal, opacity, solid: kind === 'solid' }));
+
+    const MAT_BASE = [
       { id: 'Color_000', name: 'Color_000', cat: 'brick', kind: 'stone', hex: '#e2e8f0', mortar: '#cbd5e1', desc: 'Light architectural concrete' },
       { id: 'asphalt', name: 'Asphalt Road', cat: 'stone', kind: 'stone', hex: '#64748b', mortar: '#475569', desc: 'Multi-lane road asphalt' },
       { id: 'soil', name: 'Excavation Soil', cat: 'stone', kind: 'stone', hex: '#b45309', mortar: '#92400e', desc: 'Excavated earth pit' },
@@ -104,11 +312,37 @@
       { id: 'brick_red', name: 'Classic Brick', cat: 'brick', kind: 'brick', hex: '#9e473a', mortar: '#d6d3d1', desc: 'Red running bond brick' },
       { id: 'stone_gray', name: 'Gray Ashlar', cat: 'brick', kind: 'brick', hex: '#7c8591', mortar: '#cbd5e1', desc: 'Dressed gray stone block' },
       { id: 'roof_slate', name: 'Mansard Slate', cat: 'stone', kind: 'cladding', hex: '#475569', mortar: '#1e293b', desc: 'Slate mansard roof' },
-    ].map(m => {
+    ];
+    // Textures are built lazily (first time a material is shown or used) so a large library stays fast to start.
+    function lazyMat(m) {
       const texKind = ({ grass: 'grass', asphalt: 'asphalt', soil: 'soil' })[m.id] || m.kind;
-      const built = makeTexture(texKind, m.hex, m.mortar);
-      return { ...m, dataUrl: built.url, texture: built.tex, bump: built.bump };
-    });
+      let built = null;
+      const get = () => {
+        if (built) return built;
+        if (m.solid) {
+          const c = document.createElement('canvas'); c.width = c.height = 64;
+          const g = c.getContext('2d'); g.fillStyle = m.hex; g.fillRect(0, 0, 64, 64);
+          if ((m.opacity || 1) < 1) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(0, 64); g.lineTo(64, 0); g.lineTo(64, 20); g.lineTo(20, 64); g.fill(); }
+          return (built = { url: c.toDataURL(), tex: null, bump: null });
+        }
+        built = makeTexture(texKind, m.hex, m.mortar || m.hex);
+        if (typeof maxAniso !== 'undefined') { built.tex.anisotropy = maxAniso; built.bump.anisotropy = maxAniso; }
+        return built;
+      };
+      const out = { ...m };
+      Object.defineProperties(out, {
+        dataUrl: { get: () => get().url, enumerable: true },
+        texture: { get: () => get().tex, enumerable: true },
+        bump: { get: () => get().bump, enumerable: true },
+      });
+      return out;
+    }
+    const MAT_DEFS = [...MAT_BASE, ...MORE_MATS].map(lazyMat);
+    // custom colours the user created are kept in this browser
+    try {
+      (JSON.parse(localStorage.getItem('archstudio_custom_mats_v1') || '[]')).forEach(c =>
+        MAT_DEFS.push(lazyMat({ id: c.id, name: c.name, cat: 'custom', kind: 'solid', solid: true, hex: c.hex, mortar: c.hex, desc: 'Custom colour ' + c.hex.toUpperCase(), rough: c.rough, metal: c.metal, opacity: c.opacity })));
+    } catch (e) { /* ignore */ }
 
     const SCENES_CAM = [
       { pos: [26, 20, 28], target: [0, 1, 0] },
@@ -251,7 +485,6 @@
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     wrap.appendChild(renderer.domElement);
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    MAT_DEFS.forEach(m => { m.texture.anisotropy = maxAniso; m.bump.anisotropy = maxAniso; });
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -567,7 +800,7 @@
 
     function ownerId(o) {
       while (o) {
-        if (o.userData && o.userData.id) return o.userData.id;
+        if (o.userData && o.userData.id) return acReady ? acOk(o.userData.id) : o.userData.id;
         o = o.parent;
       }
       return null;
@@ -677,6 +910,7 @@
     function resolvePlacePoint(e) {
       const ignore = currentTool === 'roof' ? ['roof'] : [];
       const pt = new THREE.Vector3();
+      if (acReady) { const so = acSnapOverride(e); if (so) return so; }
       if (placeStart) {
         updatePointer(e);
         const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -placeStart.y);
@@ -687,10 +921,10 @@
       if (s && s.n.y > 0.7) {
         return { x: snap(s.point.x), z: snap(s.point.z), y: Math.round(s.point.y * 20) / 20 };
       }
-      if (s) return { x: snap(s.point.x), z: snap(s.point.z), y: 0 };
+      if (s) return { x: snap(s.point.x), z: snap(s.point.z), y: acLevelY() };
       updatePointer(e);
       if (!raycaster.ray.intersectPlane(groundPlane, pt)) return null;
-      return { x: snap(pt.x), z: snap(pt.z), y: 0 };
+      return { x: snap(pt.x), z: snap(pt.z), y: acLevelY() };
     }
 
     function lockWallEnd(start, pt) {
@@ -1035,7 +1269,7 @@
       soil: { roughness: 1, metalness: 0 },
       dark_facade: { roughness: 0.5, metalness: 0.3 },
     };
-    const pbrFor = (id, base) => PBR[id] || { roughness: base, metalness: 0 };
+    const pbrFor = (id, base) => { const d = MAT_DEFS.find(m => m.id === id); return (d && d.rough != null) ? { roughness: d.rough, metalness: d.metal || 0 } : (PBR[id] || { roughness: base, metalness: 0 }); };
 
     // ---- Fonts: the studio follows the app-wide font (--app-font) ----
     const appFont = () => getComputedStyle(document.documentElement).getPropertyValue('--app-font').trim() || "'Inter', sans-serif";
@@ -1105,19 +1339,20 @@
 
       const layerVis = Object.fromEntries(state.layers.map(l => [l.id, l.visible]));
       const flat = isFlat();
-      const edgeCol = (id) => id === selectedId ? 0x38bdf8 : (isReal() ? 0x0f172a : 0x0a0f18);
-      const faceColor = (def) => state.hiddenLine ? 0xf8fafc : (flat ? new THREE.Color(def.hex).lerp(new THREE.Color(0xffffff), 0.22) : 0xffffff);
+      const edgeCol = (id) => isSel(id) ? 0x38bdf8 : (isReal() ? 0x0f172a : 0x0a0f18);
+      const faceColor = (def) => state.hiddenLine ? 0xf8fafc : (flat ? new THREE.Color(def.hex).lerp(new THREE.Color(0xffffff), def.solid ? 0.08 : 0.22) : (def.solid ? new THREE.Color(def.hex) : 0xffffff));
       const useTex = !state.hiddenLine && !flat;
 
       for (const obj of state.objects) {
         if (layerVis[obj.layerId] === false) continue;
+        if (acReady && acLevelHidden(obj)) continue;
 
         if (obj.kind === 'line') {
           const geom = new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(...obj.a),
             new THREE.Vector3(...obj.b),
           ]);
-          const mat = new THREE.LineBasicMaterial({ color: obj.id === selectedId ? 0x38bdf8 : (isReal() ? 0x0f172a : 0xe5edf7) });
+          const mat = new THREE.LineBasicMaterial({ color: isSel(obj.id) ? 0x38bdf8 : (isReal() ? 0x0f172a : acLineColor(obj)) });
           const line = new THREE.Line(geom, mat);
           line.userData.id = obj.id;
           modelGroup.add(line);
@@ -1125,7 +1360,7 @@
         }
 
         if (obj.kind === 'window' || obj.kind === 'door') {
-          const wg = (obj.kind === 'door' ? buildDoorGroup : buildWindowGroup)(obj.w, obj.h, { selected: obj.id === selectedId, hidden: state.hiddenLine, edges: state.showEdges });
+          const wg = (obj.kind === 'door' ? buildDoorGroup : buildWindowGroup)(obj.w, obj.h, { selected: isSel(obj.id), hidden: state.hiddenLine, edges: state.showEdges });
           wg.position.set(obj.x, obj.y, obj.z);
           wg.rotation.y = obj.rot || 0;
           wg.userData.id = obj.id;
@@ -1133,8 +1368,15 @@
           continue;
         }
 
+        if (['stairs', 'lathe', 'loft', 'sweep', 'dim', 'mleader'].includes(obj.kind)) {
+          const xg = acBuild(obj, { sel: isSel(obj.id), faceColor, useTex, edgeCol });
+          xg.traverse(n => { n.userData.id = obj.id; });
+          modelGroup.add(xg);
+          continue;
+        }
+
         if (obj.kind === 'item') {
-          const ig = buildItemGroup(obj.itemType, { selected: obj.id === selectedId, hidden: state.hiddenLine, edges: state.showEdges });
+          const ig = buildItemGroup(obj.itemType, { selected: isSel(obj.id), hidden: state.hiddenLine, edges: state.showEdges });
           ig.position.set(obj.x, obj.y, obj.z);
           ig.rotation.y = obj.rot || 0;
           ig.scale.setScalar(obj.s || 1);
@@ -1144,7 +1386,7 @@
         }
 
         if (obj.kind === 'text') {
-          modelGroup.add(buildText3D(obj, obj.id === selectedId));
+          modelGroup.add(buildText3D(obj, isSel(obj.id)));
           continue;
         }
 
@@ -1159,9 +1401,10 @@
             map: useTex ? rdef.texture : null,
             bumpMap: useTex ? rdef.bump : null, bumpScale: 2,
             ...pbrFor(rdef.id, 0.85),
-            emissive: obj.id === selectedId ? 0x1d4ed8 : 0x000000,
-            emissiveIntensity: obj.id === selectedId ? 0.18 : 0,
+            emissive: isSel(obj.id) ? 0x1d4ed8 : 0x000000,
+            emissiveIntensity: isSel(obj.id) ? 0.18 : 0,
           });
+          if (rdef.opacity < 1) { rmat.transparent = true; rmat.opacity = rdef.opacity; }
           const rmesh = new THREE.Mesh(rgeom, rmat);
           rmesh.position.set(obj.x, obj.y, obj.z);
           rmesh.rotation.y = dm.rotY;
@@ -1185,9 +1428,10 @@
           map: useTex ? mdef.texture : null,
           bumpMap: useTex ? mdef.bump : null, bumpScale: 2,
           ...pbrFor(mdef.id, 0.8),
-          emissive: obj.id === selectedId ? 0x1d4ed8 : 0x000000,
-          emissiveIntensity: obj.id === selectedId ? 0.18 : 0,
+          emissive: isSel(obj.id) ? 0x1d4ed8 : 0x000000,
+          emissiveIntensity: isSel(obj.id) ? 0.18 : 0,
         });
+        if (mdef.opacity < 1) { mat.transparent = true; mat.opacity = mdef.opacity; }
         const mesh = new THREE.Mesh(geom, mat);
         mesh.position.set(obj.x, obj.y, obj.z);
         if (obj.rot) mesh.rotation.y = obj.rot;
@@ -1218,6 +1462,7 @@
         btn.innerHTML = `<img src="${m.dataUrl}" alt="${m.name}" class="w-full h-full object-cover" />`;
         btn.onclick = () => {
           state.activeMatId = m.id;
+          if (typeof matsPickChanged === 'function') matsPickChanged(m);
           document.getElementById('active-swatch').style.backgroundImage = `url(${m.dataUrl})`;
           document.getElementById('active-swatch').style.backgroundSize = 'cover';
           document.getElementById('mat-name-input').value = m.name;
@@ -1226,6 +1471,70 @@
         };
         grid.appendChild(btn);
       });
+    }
+
+
+    // ---- Edit tab: pick any colour, tune the finish, save to "My Colours" ----
+    function matsPickChanged(m) {
+      const hx = document.getElementById('me-hex'); if (hx && m.hex) { hx.value = m.hex; document.getElementById('me-hextxt').value = m.hex; }
+      const del = document.getElementById('me-del'); if (del) del.style.display = m.cat === 'custom' ? '' : 'none';
+    }
+    function matsInit() {
+      const body = document.getElementById('acc-materials');
+      const sel = document.getElementById('tab-select-mat'), ed = document.getElementById('tab-edit-mat');
+      const catSel = document.getElementById('mat-category'), grid = document.getElementById('mat-grid');
+      catSel.innerHTML = `<option value="colors">Paint Colours</option><option value="brick">Brick and Cladding</option><option value="stone">Stone & Roof</option>
+        <option value="roof">Roofing</option><option value="wood">Wood</option><option value="concrete">Concrete and Plaster</option><option value="tile">Tiles and Floors</option>
+        <option value="metal">Metal and Glass</option><option value="ground">Ground and Landscape</option><option value="custom">My Colours</option>`;
+      catSel.value = 'brick';
+      grid.classList.remove('grid-cols-5'); grid.classList.add('grid-cols-6'); grid.style.maxHeight = '230px'; grid.style.overflowY = 'auto';
+      const pane = document.createElement('div');
+      pane.id = 'mat-edit-pane'; pane.style.display = 'none';
+      pane.innerHTML = `<div class="space-y-1.5 text-[11px]">
+        <div class="flex items-center gap-2"><input id="me-hex" type="color" value="#c2c6cc" style="width:44px;height:30px;padding:0;border:1px solid #64748b;background:none"><input id="me-hextxt" type="text" value="#c2c6cc" class="mono flex-1 px-1.5 py-0.5 border rounded-sm"></div>
+        <input id="me-name" type="text" placeholder="Colour name" class="w-full px-1.5 py-0.5 border rounded-sm">
+        <label class="flex items-center justify-between gap-2"><span>Roughness</span><input id="me-rough" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+        <label class="flex items-center justify-between gap-2"><span>Metallic</span><input id="me-metal" type="range" min="0" max="1" step="0.05" value="0"></label>
+        <label class="flex items-center justify-between gap-2"><span>Opacity</span><input id="me-opac" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+        <div class="flex flex-wrap gap-1"><button id="me-add" class="px-2 py-1 border rounded-sm bg-white">Add to My Colours</button><button id="me-apply" class="px-2 py-1 border rounded-sm bg-white">Add and paint selected</button><button id="me-del" class="px-2 py-1 border rounded-sm bg-white" style="display:none">Delete this colour</button></div>
+        <div class="text-[10px] text-slate-500">Pick a swatch or colour, then use the Paint Bucket tool (B) on any object.</div></div>`;
+      body.appendChild(pane);
+      const showTab = (edit) => {
+        pane.style.display = edit ? '' : 'none'; grid.style.display = edit ? 'none' : ''; catSel.style.display = edit ? 'none' : '';
+        sel.className = edit ? 'px-2 py-0.5 text-slate-600 hover:bg-slate-200 rounded-t-sm' : 'px-2 py-0.5 bg-white border border-b-0 border-slate-400 font-semibold rounded-t-sm';
+        ed.className = edit ? 'px-2 py-0.5 bg-white border border-b-0 border-slate-400 font-semibold rounded-t-sm' : 'px-2 py-0.5 text-slate-600 hover:bg-slate-200 rounded-t-sm';
+      };
+      sel.onclick = () => showTab(false); ed.onclick = () => showTab(true);
+      const hx = pane.querySelector('#me-hex'), ht = pane.querySelector('#me-hextxt');
+      hx.oninput = () => { ht.value = hx.value; };
+      ht.onchange = () => { if (/^#[0-9a-f]{6}$/i.test(ht.value.trim())) hx.value = ht.value.trim(); else ht.value = hx.value; };
+      const makeCustom = () => {
+        const hex = hx.value.toLowerCase();
+        const c = { id: 'custom_' + Date.now().toString(36), name: pane.querySelector('#me-name').value.trim() || ('Custom ' + hex.toUpperCase()), hex,
+          rough: +pane.querySelector('#me-rough').value, metal: +pane.querySelector('#me-metal').value, opacity: +pane.querySelector('#me-opac').value };
+        const list = JSON.parse(localStorage.getItem('archstudio_custom_mats_v1') || '[]'); list.push(c);
+        try { localStorage.setItem('archstudio_custom_mats_v1', JSON.stringify(list)); } catch (e) { /* storage full */ }
+        const m = lazyMat({ id: c.id, name: c.name, cat: 'custom', kind: 'solid', solid: true, hex, mortar: hex, desc: 'Custom colour ' + hex.toUpperCase(), rough: c.rough, metal: c.metal, opacity: c.opacity });
+        MAT_DEFS.push(m);
+        state.activeMatId = m.id; catSel.value = 'custom';
+        document.getElementById('active-swatch').style.backgroundImage = `url(${m.dataUrl})`; document.getElementById('mat-name-input').value = m.name; document.getElementById('mat-desc').textContent = m.desc;
+        renderMaterials(); matsPickChanged(m);
+        return m;
+      };
+      pane.querySelector('#me-add').onclick = () => { makeCustom(); say('Saved to My Colours. Use the Paint Bucket to apply it.'); };
+      pane.querySelector('#me-apply').onclick = () => {
+        const m = makeCustom(); const o = findObj(selectedId);
+        if (o && o.kind !== 'line' && o.kind !== 'text' && o.kind !== 'item') { o.matId = m.id; pushHistory(); rebuildScene(); } else say('Saved. Select a wall, box or roof first to paint it.');
+      };
+      pane.querySelector('#me-del').onclick = () => {
+        const id = state.activeMatId; if (!String(id).startsWith('custom_')) return;
+        const list = JSON.parse(localStorage.getItem('archstudio_custom_mats_v1') || '[]').filter(c => c.id !== id);
+        localStorage.setItem('archstudio_custom_mats_v1', JSON.stringify(list));
+        const i = MAT_DEFS.findIndex(m => m.id === id); if (i > -1) MAT_DEFS.splice(i, 1);
+        state.objects.forEach(o => { if (o.matId === id) o.matId = 'Color_000'; });
+        state.activeMatId = 'Color_000'; renderMaterials(); rebuildScene();
+      };
+      catSel.onchange = renderMaterials;
     }
 
     function renderLayers() {
@@ -1247,7 +1556,8 @@
           <input type="radio" name="activeLayer" ${l.id === state.activeLayerId ? 'checked' : ''} />
           <span class="flex-1 truncate">${l.name}</span>
           <input type="checkbox" ${l.visible ? 'checked' : ''} />
-          <span class="w-3 h-3 border border-slate-500 inline-block" style="background:${l.color}"></span>
+          <input type="checkbox" data-lock title="Lock layer" ${l.locked ? 'checked' : ''} />
+          <input type="color" data-col title="Layer colour" value="${/^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '#cbd5e1'}" style="width:18px;height:18px;padding:0;border:0;background:none" />
         `;
         row.querySelector('input[type="radio"]').onclick = () => {
           state.activeLayerId = l.id;
@@ -1259,6 +1569,8 @@
           l.visible = e.target.checked;
           rebuildScene();
         };
+        row.querySelector('input[data-lock]').onclick = (e) => { e.stopPropagation(); l.locked = e.target.checked; say(`Layer ${l.name} ${l.locked ? 'locked' : 'unlocked'}.`); };
+        row.querySelector('input[data-col]').oninput = (e) => { e.stopPropagation(); l.color = e.target.value; rebuildScene(); };
         list.appendChild(row);
       }
     }
@@ -1295,6 +1607,7 @@
       document.getElementById('status-prompt').textContent =
         prompts[t] || `Active tool: ${t.toUpperCase()} — Type a value in Distance and press Enter.`;
       if (typeof cadToolChanged === 'function') cadToolChanged(t);
+      if (typeof acToolHook === 'function') acToolHook(t);
     }
 
     function updatePointer(e) {
@@ -1302,6 +1615,7 @@
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+      if (typeof acSnapRay === 'function' && acReady) acSnapRay(e);
     }
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -1406,7 +1720,7 @@
           name: currentTool === 'rect' ? 'Rectangle' : 'Cylinder',
           kind: 'box',
           x: dragStart.x,
-          y: 0.25,
+          y: acLevelY() + 0.25,
           z: dragStart.z,
           w: 0.5,
           h: 0.5,
@@ -1420,7 +1734,7 @@
       if (currentTool === 'line') {
         const pt = new THREE.Vector3();
         if (!raycaster.ray.intersectPlane(groundPlane, pt)) return;
-        const p = [snap(pt.x), 0.05, snap(pt.z)];
+        const p = [snap(pt.x), acLevelY() + 0.05, snap(pt.z)];
         if (!lineStart) {
           lineStart = p;
         } else {
@@ -2116,10 +2430,19 @@
       PAINT: 'paint', WALK: 'walk', SECTION: 'section' };
     function runCommand(raw) {
       const txt = raw.trim();
+      if (AC.prompt) { const pr = AC.prompt; AC.prompt = null; cmdLog('> ' + txt); pr.fn(txt); return; }
+      if (AC.pick) {
+        if (!txt) { acCancel(); cmdLog('Finished.'); return; }
+        const pp = acParsePoint(txt, AC.refPt);
+        if (pp && !AC.pick.obj) { const cb = AC.pick.cb; AC.pick = null; AC.refPt = null; cmdLog('> ' + txt); cb({ x: pp.x, z: pp.z, y: acLevelY() }); return; }
+        acCancel();   // a new command word cancels the pending pick
+      }
       if (!txt) return;
       cmdLog('Command: ' + txt);
+      if (acTypedPoint(txt)) return;
       const parts = txt.toUpperCase().split(/\s+/);
       const c = parts[0], a = parts.slice(1).join(' ');
+      if (acCommand(c, a)) return;
       if (CMD_TOOLS[c]) { setTool(CMD_TOOLS[c]); return; }
       switch (c) {
         case 'ZOOM': case 'Z':
@@ -2165,6 +2488,7 @@
     // ---- callouts (leader labels like the AutoCAD reference) ----
     function cadSceneChanged() {
       if (!cadReady) return;
+      if (acReady) { AC.cands = null; acPropsRefresh(); }
       const layerVis = Object.fromEntries(state.layers.map(l => [l.id, l.visible]));
       const by = new Map();
       for (const o of state.objects) {
@@ -2198,6 +2522,7 @@
         const d = it.anchor.clone().sub(cp);
         const dist = d.length();
         _ray.set(cp, d.normalize());
+        _ray.camera = camera;
         _ray.far = dist;
         const hits = _ray.intersectObjects(modelGroup.children, true).filter(h => h.object.isMesh);
         if (hits.length && hits[0].distance < dist - 0.45) cadHidden.add(it.label);
@@ -2292,7 +2617,7 @@
       document.querySelectorAll('#cad-row [data-cad]').forEach(b => {
         b.classList.toggle('on', b.dataset.cad === 'callouts' ? state.showCallouts : state.showCube);
       });
-      const tg = { grid: state.showGrid, edges: state.showEdges, shadows: state.shadows, axes: state.showAxes, callouts: state.showCallouts, model: true };
+      const tg = { grid: state.showGrid, edges: state.showEdges, shadows: state.shadows, axes: state.showAxes, callouts: state.showCallouts, model: true, osnap: AC && AC.osnap, ortho: AC && AC.ortho, polar: AC && AC.polar };
       document.querySelectorAll('#cad-toggles [data-tg]').forEach(b => b.classList.toggle('on', !!tg[b.dataset.tg]));
       document.querySelectorAll('#cad-layout-tabs [data-lay]').forEach(b => {
         b.classList.toggle('active', (b.dataset.lay === 'model') === (viewMode === '3d') && b.dataset.lay !== 'layout2');
@@ -2440,7 +2765,7 @@
       ci.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Enter') { runCommand(ci.value); ci.value = ''; }
-        else if (e.key === 'Escape') { ci.value = ''; ci.blur(); }
+        else if (e.key === 'Escape') { ci.value = ''; ci.blur(); acCancel(); }
       });
       cmdLog('Autodesk ArchStudio 2026 — type HELP for the command list.');
       cmdLog('Command: VISUALSTYLES  SHADED WITH EDGES');
@@ -2479,6 +2804,7 @@
         else if (o.kind === 'window') { add('win', 'Windows (glazed, with frame)', 'm²', 120, o.w * o.h); if (o.hostId && wallIds.has(o.hostId)) openings += o.w * o.h; }
         else if (o.kind === 'door') { add('door', 'Doors (timber, with frame)', 'no.', 260, 1); if (o.hostId && wallIds.has(o.hostId)) openings += o.w * o.h; }
         else if (o.kind === 'roof') add('roof', 'Roof covering and structure', 'm²', 42, o.w * o.d / Math.cos((o.pitch || 30) * Math.PI / 180));
+        else if (o.kind === 'stairs') add('stairs', 'Staircases (concrete)', 'no.', 450, 1);
         else if (o.kind === 'item' && ITEM_MAP[o.itemType]) { const d = ITEM_MAP[o.itemType]; add('item:' + d.id, d.name + ' (' + d.cat + ')', 'no.', d.price, 1); Q['item:' + d.id].isItem = true; }
         else if (o.kind === 'box') {
           const n = String(o.name || '').toLowerCase();
@@ -2579,6 +2905,14 @@
         const by = Math.min(maxY + 24, iy + ih - 6), lx = Math.max(minX - 24, ix + 6);
         peDim(ctx, minX, by, maxX, by, wTxt.toFixed(2) + ' m');
         peDim(ctx, lx, minY, lx, maxY, vTxt.toFixed(2) + ' m');
+      }
+      if (key === 'plan') {   // wall poché and openings
+        const pjx = (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(cam); return [ix + (p.x + 1) / 2 * iw, iy + (1 - p.y) / 2 * ih]; };
+        const polyDraw = (corners, fill) => { ctx.beginPath(); corners.forEach((c, i) => { const q = pjx(c[0], 0, c[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.4; ctx.stroke(); };
+        state.objects.filter(o => o.kind === 'wall').forEach(o => { const f = acFoot(o); if (f) polyDraw(f.corners, '#2b2f36'); });
+        state.objects.filter(o => o.kind === 'window' || o.kind === 'door').forEach(o => { const host = findObj(o.hostId); const f = acFoot({ ...o, d: (host && host.d) || 0.25 }); if (f) polyDraw(f.corners, o.kind === 'window' ? '#dff1fa' : '#ffffff'); });
+        const nx = x + w - 50, ny = y + 90;
+        void nx; void ny;
       }
       if (key === 'plan') {   // north arrow
         const nx = x + w - 50, ny = y + 90;
@@ -2729,10 +3063,10 @@
     }
     function peExportPDF() {
       const sh = peSheet.canvas, es = peEstimateCanvas();
-      const pdf = peMakePDF([
+      const pdf = peMakePDF(acExtraPages([
         { w: 1191, h: 842, pw: sh.width, ph: sh.height, jpeg: peSheet.jpeg },
         { w: 595, h: 842, pw: es.width, ph: es.height, jpeg: es.toDataURL('image/jpeg', 0.92) },
-      ]);
+      ]));
       peDownload(pdf, 'archstudio_plans_and_estimate.pdf');
     }
     function peExportCSV() {
@@ -2805,7 +3139,11 @@
       peEls.modal.querySelectorAll('.pe-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
       peEls.sheetPane.style.display = name === 'sheet' ? '' : 'none';
       peEls.estPane.style.display = name === 'est' ? '' : 'none';
+      peEls.schedPane.style.display = name === 'sched' ? '' : 'none';
+      peEls.sectPane.style.display = name === 'sect' ? '' : 'none';
       if (name === 'est') peRenderEstimate();
+      if (name === 'sched') peEls.sched.innerHTML = acScheduleHTML();
+      if (name === 'sect' && !AC.section) peEls.sectGo.click();
     }
     function peOpen(tab) {
       if (!peReady) return;
@@ -2848,7 +3186,7 @@
       const m = document.createElement('div');
       m.id = 'pe-modal';
       m.innerHTML = `<div id="pe-box">
-        <div class="pe-head"><h3>Plans &amp; Estimate</h3><div class="pe-tab on" data-tab="sheet">Plan sheet</div><div class="pe-tab" data-tab="est">Cost estimate</div><div class="pe-x" id="pe-close">×</div></div>
+        <div class="pe-head"><h3>Plans &amp; Estimate</h3><div class="pe-tab on" data-tab="sheet">Plan sheet</div><div class="pe-tab" data-tab="est">Cost estimate</div><div class="pe-tab" data-tab="sched">Schedules</div><div class="pe-tab" data-tab="sect">Section</div><div class="pe-x" id="pe-close">×</div></div>
         <div class="bar">
           <label>Project <input id="pe-title" value="ArchStudio Project" style="width:200px"></label>
           <label>Currency <select id="pe-cur"><option>USD</option><option>KES</option></select></label>
@@ -2856,17 +3194,21 @@
           <button class="btn" id="pe-png">Download PNG</button>
           <button class="btn" id="pe-pdf">Download PDF (plans + estimate)</button>
           <button class="btn" id="pe-csv">Download estimate CSV</button>
+          <button class="btn" id="pe-dxf3">DXF 3D</button><button class="btn" id="pe-dxf2">DXF plan</button><button class="btn" id="pe-dxfin">Import DXF</button>
           <span style="margin-left:auto"></span>
           <label>Category <select id="pe-cat"><option>Bedsitter</option><option>1 Bedroom</option><option selected>2 Bedroom</option><option>3 Bedroom</option><option>4 Bedroom</option><option>Flats / Apartments</option></select></label>
           <button class="btn pri" id="pe-add">Add to Plans</button>
         </div>
         <div class="pane" id="pe-sheet-pane"><div id="pe-status"></div><img class="pe-img" id="pe-img" alt="Plan sheet"></div>
         <div class="pane" id="pe-est-pane" style="display:none"><div id="pe-est"></div></div>
+        <div class="pane" id="pe-sched-pane" style="display:none"><div id="pe-sched"></div></div>
+        <div class="pane" id="pe-sect-pane" style="display:none"><div class="bar" style="padding:0 0 8px;border:0"><label>Cut <select id="pe-sect-axis"><option value="A">Section A–A (looking north)</option><option value="B">Section B–B (looking west)</option></select></label><label>Position <input id="pe-sect-pos" type="range" min="2" max="98" value="50" style="width:200px"></label><button class="btn pri" id="pe-sect-go">Draw section</button><button class="btn" id="pe-sect-png">Download PNG</button><span id="pe-sect-status" style="font-size:11px;color:#8fa0b5"></span></div><img class="pe-img" id="pe-sect-img" alt="Section"></div>
       </div>`;
       studioRoot.appendChild(m);
       Object.assign(peEls, { modal: m, title: m.querySelector('#pe-title'), cur: m.querySelector('#pe-cur'), cat: m.querySelector('#pe-cat'),
         status: m.querySelector('#pe-status'), img: m.querySelector('#pe-img'), sheetPane: m.querySelector('#pe-sheet-pane'),
-        estPane: m.querySelector('#pe-est-pane'), est: m.querySelector('#pe-est'), dirty: false });
+        estPane: m.querySelector('#pe-est-pane'), est: m.querySelector('#pe-est'), dirty: false,
+        schedPane: m.querySelector('#pe-sched-pane'), sched: m.querySelector('#pe-sched'), sectPane: m.querySelector('#pe-sect-pane'), sectImg: m.querySelector('#pe-sect-img'), sectGo: m.querySelector('#pe-sect-go') });
       m.querySelectorAll('.pe-tab').forEach(t => t.onclick = () => peTab(t.dataset.tab));
       m.querySelector('#pe-close').onclick = peClose;
       m.addEventListener('mousedown', (e) => { if (e.target === m) peClose(); });
@@ -2877,6 +3219,14 @@
       m.querySelector('#pe-csv').onclick = peExportCSV;
       m.querySelector('#pe-add').onclick = () => { if (peSheet) peAddToPlans(); };
       peEls.cur.onchange = () => { peCur = peEls.cur.value; peRenderEstimate(); };
+      m.querySelector('#pe-dxf3').onclick = () => acDxfOut('3d');
+      m.querySelector('#pe-dxf2').onclick = () => acDxfOut('plan');
+      m.querySelector('#pe-dxfin').onclick = () => { peClose(); acDxfIn(); };
+      peEls.sectGo.onclick = () => {
+        const st = m.querySelector('#pe-sect-status'); st.textContent = 'Drawing section...';
+        setTimeout(() => { try { AC.section = acBuildSection(m.querySelector('#pe-sect-axis').value, m.querySelector('#pe-sect-pos').value / 100); peEls.sectImg.src = AC.section.png; st.textContent = 'Cut walls and slabs are hatched. This page is added to the PDF export.'; } catch (err) { st.textContent = 'Could not draw: ' + err.message; console.error(err); } }, 30);
+      };
+      m.querySelector('#pe-sect-png').onclick = () => { if (AC.section) peDownload(new Blob([peDataToBytes(AC.section.png)], { type: 'image/png' }), 'archstudio_section.png'); };
       peEls.title.onchange = () => { if (peSheet) peGenerate(); };
       // entry points
       const b = document.getElementById('cad-plans');
@@ -2890,7 +3240,7 @@
     // =====================================================================
     var itemsReady = false;
     const IT = { panel: null, cat: 'Living', q: '', placing: null, placeRot: 0, ghost: null, thumbs: {}, thumbR: null };
-    const IT_CATS = ['Living', 'Bedroom', 'Kitchen & Bath', 'Vehicles', 'Plants', 'Outdoor'];
+    const IT_CATS = ['Living', 'Bedroom', 'Kitchen & Bath', 'Vehicles', 'Plants', 'Outdoor', 'Blocks'];
     const C = { wood: 0xb98a5a, dwood: 0x6b4a2b, grey: 0x8b95a5, blue: 0x5b7fa6, white: 0xf1f5f9, steel: 0xaab4c0, black: 0x20242b,
       green: 0x3f8f4a, dgreen: 0x2f6b3a, lgreen: 0x7bbf5a, trunk: 0x7a5230, glass: 0x9fd3e6, red: 0xc0392b, sky: 0x2f6fb5, cream: 0xe9e1cf, skin: 0xd9a77c };
 
@@ -3149,6 +3499,13 @@
     // ---- panel ----
     function itemsRender() {
       const grid = IT.panel.querySelector('#it-grid');
+      if (IT.cat === 'Blocks' && !IT.q.trim()) {
+        const names = Object.keys(state.blocks || {});
+        grid.innerHTML = names.length ? names.map(n => `<div class="it-card" data-b="${n}"><div class="n">${n}</div><div class="s">${state.blocks[n].length} objects · click to insert</div></div>`).join('') : '<div style="padding:10px;color:#8fa0b5;grid-column:1/3">No blocks yet. Select objects, then type BLOCK in the command line.</div>';
+        grid.querySelectorAll('[data-b]').forEach(c => { c.onclick = () => acInsertBlock(c.dataset.b); });
+        IT.panel.querySelectorAll('.it-cat').forEach(b => b.classList.toggle('on', b.dataset.cat === IT.cat));
+        return;
+      }
       IT.panel.querySelectorAll('.it-cat').forEach(b => b.classList.toggle('on', b.dataset.cat === IT.cat && !IT.q));
       const q = IT.q.trim().toLowerCase();
       const list = ITEM_DEFS.filter(d => q ? d.name.toLowerCase().includes(q) : d.cat === IT.cat);
@@ -3238,11 +3595,985 @@
       itemsReady = true;
     }
 
+
+    // =====================================================================
+    //  AutoCAD-class tools, part 1: object snaps, ortho/polar, selection sets,
+    //  command prompts, typed coordinates, levels, layers, properties palette
+    // =====================================================================
+    var acReady = false;
+    var snapLock = false;
+    var AC = { osnap: true, ortho: false, polar: false, sel: new Set(), level: 'L0', levelMode: 'all', prompt: null, pick: null, refPt: null,
+      cands: null, marker: null, props: null, rband: null, cur: null };
+    const RAD = Math.PI / 180;
+    function isSel(id) { return id === selectedId || (AC !== undefined && AC.sel.has(id)); }
+    const acLevels = () => (state.levels || (state.levels = [{ id: 'L0', name: 'Ground Floor', elev: 0 }, { id: 'L1', name: 'First Floor', elev: 3 }]));
+    const acLvl = () => acLevels().find(l => l.id === AC.level) || acLevels()[0];
+    const acLevelY = () => (acReady ? acLvl().elev : 0);
+    const isBoxy = (o) => o.kind === 'box' || o.kind === 'wall' || o.kind === 'window' || o.kind === 'door' || o.kind === 'loft';
+    const acBase = (o) => (isBoxy(o) ? o.y - (o.h || 0) / 2 : (o.y != null ? o.y : (o.a ? o.a[1] : 0)));
+    function acLevelOf(o) {
+      const b = acBase(o) + 0.05; let r = acLevels()[0];
+      for (const l of acLevels()) if (l.elev <= b && l.elev >= r.elev) r = l;
+      return r;
+    }
+    function acLevelHidden(o) {
+      if (!acReady || AC.levelMode === 'all') return false;
+      const lv = acLevels(), li = lv.indexOf(acLevelOf(o)), ci = lv.indexOf(acLvl());
+      return AC.levelMode === 'current' ? li !== ci : li > ci;
+    }
+    const acTargets = () => { const s = new Set(AC.sel); if (selectedId) s.add(selectedId); return [...s].filter(id => findObj(id)); };
+    const acOk = (id) => { const o = findObj(id); if (!o) return id; const l = state.layers.find(x => x.id === o.layerId); return l && l.locked ? null : id; };
+    const fmtM = (v) => { const u = (state.dimStyle && state.dimStyle.units) || 'm', d = (state.dimStyle && state.dimStyle.decimals) != null ? state.dimStyle.decimals : 2;
+      return u === 'mm' ? Math.round(v * 1000) + ' mm' : u === 'ft' ? (v * 3.28084).toFixed(d) + ' ft' : v.toFixed(d) + ' m'; };
+
+    // ---------- footprint helpers ----------
+    function acFoot(o) {   // rotated rectangle corners in xz for box-like objects
+      let w = o.w, d = o.d;
+      if (o.kind === 'item') { w = o.w; d = o.d; }
+      if (w == null || d == null || o.x == null) return null;
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0);
+      const P = (lx, lz) => [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
+      return { P, corners: [P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)], w, d };
+    }
+    function acSegs(o) {
+      if (o.kind === 'line' || o.kind === 'stairs') return [[[o.a[0], o.a[2]], [o.b[0], o.b[2]]]];
+      if (o.kind === 'wall') { const f = acFoot(o); const L = (o.w - o.d) / 2; return [[f.P(-L, 0), f.P(L, 0)]]; }
+      return [];
+    }
+    function acEdgeSegs(o) {
+      if (o.kind === 'line') return acSegs(o);
+      if (['box', 'wall', 'roof', 'loft', 'stairs'].includes(o.kind)) {
+        if (o.kind === 'stairs') return acSegs(o);
+        const f = acFoot(o); if (!f) return []; const c = f.corners;
+        return [[c[0], c[1]], [c[1], c[2]], [c[2], c[3]], [c[3], c[0]]];
+      }
+      return [];
+    }
+    function acLocal(o, wx, wz) { const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0); const dx = wx - o.x, dz = wz - o.z; return [dx * c - dz * s, dx * s + dz * c]; }
+    function acWorld(o, lx, lz) { const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; }
+    function segInt(p, q, r, s2) {
+      const d = (q[0] - p[0]) * (s2[1] - r[1]) - (q[1] - p[1]) * (s2[0] - r[0]);
+      if (Math.abs(d) < 1e-9) return null;
+      const t = ((r[0] - p[0]) * (s2[1] - r[1]) - (r[1] - p[1]) * (s2[0] - r[0])) / d;
+      const u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
+      if (t < -1e-6 || t > 1 + 1e-6 || u < -1e-6 || u > 1 + 1e-6) return null;
+      return { t, u, x: p[0] + t * (q[0] - p[0]), z: p[1] + t * (q[1] - p[1]) };
+    }
+
+    // ---------- object snaps ----------
+    function acBuildCands() {
+      const out = [];
+      const add = (x, y, z, type, o, lx, lz) => out.push({ x, y, z, type, id: o && o.id, lx, lz });
+      for (const o of state.objects) {
+        if (acLevelHidden(o)) continue;
+        const b = acBase(o);
+        if (o.kind === 'line' || o.kind === 'stairs') {
+          add(o.a[0], o.a[1], o.a[2], 'Endpoint', o); add(o.b[0], o.b[1], o.b[2], 'Endpoint', o);
+          add((o.a[0] + o.b[0]) / 2, o.a[1], (o.a[2] + o.b[2]) / 2, 'Midpoint', o);
+        } else if (['box', 'wall', 'roof', 'loft'].includes(o.kind)) {
+          const f = acFoot(o); if (!f) continue;
+          const hw = f.w / 2, hd = f.d / 2;
+          for (const [lx, lz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) { const p = f.P(lx, lz); add(p[0], b, p[1], 'Endpoint', o, lx, lz); }
+          for (const [lx, lz] of [[0, -hd], [hw, 0], [0, hd], [-hw, 0]]) { const p = f.P(lx, lz); add(p[0], b, p[1], 'Midpoint', o, lx, lz); }
+          add(o.x, b, o.z, 'Centre', o, 0, 0);
+          if (o.kind === 'wall') { const L = (o.w - o.d) / 2; for (const lx of [-L, L]) { const p = f.P(lx, 0); add(p[0], b, p[1], 'Endpoint', o, lx, 0); } }
+        } else if (o.kind === 'item') add(o.x, o.y, o.z, 'Centre', o, 0, 0);
+      }
+      AC.cands = out; return out;
+    }
+    function acSnapRay(e) {
+      snapLock = false; AC.cur = null;
+      if (!acReady || !e || e.clientX == null) { acMarker(null); return; }
+      const tool = currentTool;
+      const active = AC.pick || ['wall', 'line', 'rect', 'circle', 'roof'].includes(tool);
+      if (!active) { acMarker(null); return; }
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const planeY = placeStart ? placeStart.y : acLevelY();
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+      const gp = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(plane, gp)) { acMarker(null); return; }
+      let best = null, bd = 14;
+      if (AC.osnap) {
+        if (!AC.cands) acBuildCands();
+        const v = new THREE.Vector3();
+        for (const c of AC.cands) {
+          v.set(c.x, c.y, c.z).project(camera);
+          if (v.z > 1) continue;
+          const px = (v.x + 1) / 2 * rect.width, py = (1 - v.y) / 2 * rect.height;
+          const d = Math.hypot(px - mx, py - my) - (c.type === 'Endpoint' ? 3 : c.type === 'Midpoint' ? 1.5 : 0);
+          if (d < bd) { bd = d; best = { x: c.x, z: c.z, y: c.y, type: c.type, id: c.id, lx: c.lx, lz: c.lz, px, py }; }
+        }
+        // intersections of nearby edges
+        if (!best || bd > 6) {
+          const near = [];
+          for (const o of state.objects) { if (acLevelHidden(o)) continue; for (const sg of acEdgeSegs(o)) { const mxw = (sg[0][0] + sg[1][0]) / 2, mzw = (sg[0][1] + sg[1][1]) / 2; if (Math.hypot(mxw - gp.x, mzw - gp.z) < 12) near.push(sg); } }
+          for (let i = 0; i < near.length && i < 60; i++) for (let j = i + 1; j < near.length && j < 60; j++) {
+            const r = segInt(near[i][0], near[i][1], near[j][0], near[j][1]); if (!r) continue;
+            v.set(r.x, planeY, r.z).project(camera);
+            const px = (v.x + 1) / 2 * rect.width, py = (1 - v.y) / 2 * rect.height, d = Math.hypot(px - mx, py - my);
+            if (d < bd) { bd = d; best = { x: r.x, z: r.z, y: planeY, type: 'Intersection', px, py }; }
+          }
+        }
+      }
+      let x = gp.x, z = gp.z, label = null;
+      if (best) { x = best.x; z = best.z; label = best.type; snapLock = true; AC.cur = { ...best }; }
+      else {
+        const ref = AC.refPt || (placeStart ? [placeStart.x, placeStart.z] : (tool === 'line' && lineStart ? [lineStart[0], lineStart[2]] : ((dragMode === 'rect' || dragMode === 'circle') && dragStart && dragStart.x != null ? [dragStart.x, dragStart.z] : null)));
+        if (ref && (AC.ortho || AC.polar)) {
+          const dx = x - ref[0], dz = z - ref[1], len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
+          const step = AC.ortho ? Math.PI / 2 : 15 * RAD, k = Math.round(ang / step);
+          if (len > 0.01 && (AC.ortho || Math.abs(ang - k * step) < 4 * RAD)) {
+            x = ref[0] + len * Math.cos(k * step); z = ref[1] + len * Math.sin(k * step); snapLock = true;
+            label = AC.ortho ? 'Ortho' : `Polar ${Math.round(((-k * step) / RAD + 360) % 360)}°`;
+            AC.cur = { x, z, y: planeY, type: label };
+          }
+        }
+      }
+      if (snapLock) { raycaster.ray.origin.set(x, 500, z); raycaster.ray.direction.set(0, -1, 0); AC.cur = AC.cur || { x, z, y: planeY, type: label }; }
+      if (label) { const v2 = new THREE.Vector3(x, planeY, z).project(camera); acMarker({ px: (v2.x + 1) / 2 * rect.width, py: (1 - v2.y) / 2 * rect.height, label }); } else acMarker(null);
+    }
+    function acMarker(m) {
+      const el = AC.marker; if (!el) return;
+      if (!m) { el.style.display = 'none'; return; }
+      el.style.display = ''; el.style.left = m.px + 'px'; el.style.top = m.py + 'px'; el.querySelector('span').textContent = m.label;
+    }
+    function acSnapOverride(e) {   // used by wall/roof first-point placement
+      updatePointer(e);
+      if (!AC.cur || !snapLock) return null;
+      return { x: AC.cur.x, z: AC.cur.z, y: AC.cur.y != null ? AC.cur.y : acLevelY() };
+    }
+
+    // ---------- prompts and picks ----------
+    function acAsk(q, fn) { AC.prompt = { fn }; cmdLog(q); const i = document.getElementById('cmd-input'); if (i) i.focus(); }
+    function acPick(q, cb, refPt) { AC.pick = { cb }; AC.refPt = refPt || null; cmdLog(q); say(q); }
+    function acCancel() { AC.prompt = null; AC.pick = null; AC.refPt = null; acMarker(null); }
+    function acParsePoint(txt, ref) {
+      let m = txt.trim().match(/^(@?)\s*(-?[\d.]+)\s*<\s*(-?[\d.]+)$/);
+      if (m) { const dd = +m[2], a = +m[3] * RAD, rel = !!m[1]; const dx = dd * Math.cos(a), dz = -dd * Math.sin(a); return rel && ref ? { x: ref[0] + dx, z: ref[1] + dz } : { x: dx, z: dz }; }
+      m = txt.trim().match(/^(@?)\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)$/);
+      if (m) { const rel = !!m[1], x = +m[2], z = -(+m[3]); return rel && ref ? { x: ref[0] + x, z: ref[1] + (-(+m[3])) } : { x, z }; }
+      return null;
+    }
+    function acGroundPoint(e) {
+      updatePointer(e);
+      if (AC.cur && snapLock) return { x: AC.cur.x, z: AC.cur.z, y: AC.cur.y != null ? AC.cur.y : acLevelY(), ref: AC.cur };
+      const pt = new THREE.Vector3(); const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -acLevelY());
+      if (!raycaster.ray.intersectPlane(plane, pt)) return null;
+      return { x: snap(pt.x), z: snap(pt.z), y: acLevelY() };
+    }
+
+    // ---------- selection sets ----------
+    function acBoxes() {
+      const map = new Map();
+      modelGroup.traverse(n => { if (n.isMesh || n.isLine) { const id = ownerId(n); if (!id) return; const b = new THREE.Box3().setFromObject(n); if (!b.isEmpty()) { if (map.has(id)) map.get(id).union(b); else map.set(id, b); } } });
+      return map;
+    }
+    function acRectSelect(x0, y0, x1, y1, crossing, additive) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const L = Math.min(x0, x1) - rect.left, R = Math.max(x0, x1) - rect.left, T = Math.min(y0, y1) - rect.top, B = Math.max(y0, y1) - rect.top;
+      const ids = [];
+      acBoxes().forEach((b, id) => {
+        const o = findObj(id); if (!o || !acOk(id)) return;
+        const v = new THREE.Vector3(); let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+        for (const X of [b.min.x, b.max.x]) for (const Y of [b.min.y, b.max.y]) for (const Z of [b.min.z, b.max.z]) {
+          v.set(X, Y, Z).project(camera); const px = (v.x + 1) / 2 * rect.width, py = (1 - v.y) / 2 * rect.height;
+          mnx = Math.min(mnx, px); mxx = Math.max(mxx, px); mny = Math.min(mny, py); mxy = Math.max(mxy, py);
+        }
+        const inside = mnx >= L && mxx <= R && mny >= T && mxy <= B, touch = !(mxx < L || mnx > R || mxy < T || mny > B);
+        if (crossing ? touch : inside) ids.push(id);
+      });
+      if (!additive) AC.sel.clear();
+      ids.forEach(id => AC.sel.add(id));
+      selectedId = ids[0] || (additive ? selectedId : null);
+      acExpandGroups(); rebuildScene();
+      say(`${AC.sel.size} object(s) selected.`);
+    }
+    function acExpandGroups() {
+      const gs = new Set(); acTargets().forEach(id => { const o = findObj(id); if (o && o.grp) gs.add(o.grp); });
+      if (gs.size) state.objects.forEach(o => { if (o.grp && gs.has(o.grp)) AC.sel.add(o.id); });
+    }
+
+    // ---------- layers (lock, colour, linetype) ----------
+    function acLayerFix() {
+      state.layers.forEach(l => { if (l.locked == null) l.locked = false; });
+    }
+
+    // ---------- levels ----------
+    function acSetLevel(id) {
+      AC.level = id; groundPlane.constant = -acLevelY(); AC.cands = null;
+      const s = document.getElementById('ac-level'); if (s) s.value = id;
+      rebuildScene(); say(`Level: ${acLvl().name} (${acLvl().elev.toFixed(2)} m). New objects are drawn at this height.`);
+    }
+    function acRefreshLevelUI() {
+      const s = document.getElementById('ac-level'); if (!s) return;
+      s.innerHTML = acLevels().map(l => `<option value="${l.id}">${l.name} (+${l.elev.toFixed(1)})</option>`).join(''); s.value = AC.level;
+    }
+    function acAddLevel(name, elev) {
+      const lv = acLevels(); const id = 'L' + (Date.now() % 100000);
+      lv.push({ id, name: name || `Level ${lv.length + 1}`, elev }); lv.sort((a, b) => a.elev - b.elev); acRefreshLevelUI(); return id;
+    }
+    function acCopyLevel(fromId, toId) {
+      const lv = acLevels(), from = lv.find(l => l.id === fromId), to = lv.find(l => l.id === toId);
+      if (!from || !to) return 0;
+      const ids = state.objects.filter(o => acLevelOf(o).id === from.id && o.kind !== 'roof' && !(o.kind === 'box' && /road|verge|plaza|base/i.test(o.name || ''))).map(o => o.id);
+      const dy = to.elev - from.elev;
+      const cl = acCloneSet(ids, (c) => { acShift(c, 0, 0, dy); });
+      pushHistory(); rebuildScene(); return cl.length;
+    }
+
+    // ---------- properties palette ----------
+    function acPropsBuild() {
+      const p = document.createElement('div'); p.id = 'ac-props';
+      p.innerHTML = `<div class="hd">Properties <span class="x" id="acp-x">×</span></div><div id="acp-body"></div>`;
+      wrap.appendChild(p); AC.props = p;
+      p.querySelector('#acp-x').onclick = () => { p.style.display = 'none'; };
+      p.addEventListener('pointerdown', e => e.stopPropagation()); p.addEventListener('wheel', e => e.stopPropagation());
+      p.addEventListener('keydown', e => e.stopPropagation());
+    }
+    function acPropsRefresh() {
+      if (!AC.props || getComputedStyle(AC.props).display === 'none') return;
+      const body = AC.props.querySelector('#acp-body');
+      if (body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+      const ids = acTargets();
+      if (!ids.length) { body.innerHTML = '<div class="mut">Nothing selected. Click an object, or drag a window around several.</div>'; return; }
+      if (ids.length > 1) {
+        body.innerHTML = `<div class="mut">${ids.length} objects selected</div><label>Layer<select id="acp-layer">${state.layers.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}</select></label><button id="acp-del" class="b">Delete selected</button>`;
+        body.querySelector('#acp-layer').onchange = (e) => { ids.forEach(id => { findObj(id).layerId = e.target.value; }); pushHistory(); rebuildScene(); };
+        body.querySelector('#acp-del').onclick = acEraseSel; return;
+      }
+      const o = findObj(ids[0]);
+      const row = (k, label, val, step) => `<label>${label}<input data-k="${k}" type="number" step="${step || 0.05}" value="${val}"></label>`;
+      const f = (v) => Math.round(v * 1000) / 1000;
+      let h = `<div class="mut">${o.name || o.kind} · ${o.kind} · ${acLevelOf(o).name}</div>`;
+      h += `<label>Layer<select id="acp-layer">${state.layers.map(l => `<option value="${l.id}"${l.id === o.layerId ? ' selected' : ''}>${l.name}</option>`).join('')}</select></label>`;
+      if (o.x != null) h += row('x', 'X (east)', f(o.x)) + row('z', 'Z (south)', f(o.z)) + row('base', 'Base elevation', f(acBase(o)));
+      if (o.w != null && o.kind !== 'item') h += row('w', 'Width / length', f(o.w));
+      if (o.d != null && o.kind !== 'item') h += row('d', 'Depth / thickness', f(o.d));
+      if (o.h != null && o.kind !== 'item') h += row('h', 'Height', f(o.h));
+      if (o.rot != null || o.x != null) h += row('rotdeg', 'Rotation (deg)', f((o.rot || 0) / RAD), 5);
+      if (o.kind === 'item') h += row('s', 'Scale', f(o.s || 1), 0.1);
+      if (o.kind === 'stairs') h += row('rise', 'Total rise', f(o.rise), 0.1) + row('w', 'Width', f(o.w), 0.1);
+      if (o.matId != null && o.kind !== 'item') h += `<label>Material<select id="acp-mat">${MAT_DEFS.map(m => `<option value="${m.id}"${m.id === o.matId ? ' selected' : ''}>${m.name}</option>`).join('')}</select></label>`;
+      h += `<div class="row"><button id="acp-copy" class="b">Copy here</button><button id="acp-del" class="b">Delete</button></div>`;
+      body.innerHTML = h;
+      body.querySelector('#acp-layer').onchange = (e) => { o.layerId = e.target.value; pushHistory(); rebuildScene(); };
+      const mat = body.querySelector('#acp-mat'); if (mat) mat.onchange = () => { o.matId = mat.value; pushHistory(); rebuildScene(); };
+      body.querySelector('#acp-del').onclick = acEraseSel;
+      body.querySelector('#acp-copy').onclick = () => { const c = acCloneSet([o.id], (q) => acShift(q, 0.5, 0.5, 0)); selectedId = c[0].id; AC.sel.clear(); pushHistory(); rebuildScene(); };
+      body.querySelectorAll('input[data-k]').forEach(inp => inp.onchange = () => {
+        const k = inp.dataset.k, v = parseFloat(inp.value); if (isNaN(v)) return;
+        if (k === 'base') { const d = v - acBase(o); o.y += d; if (o.a) { o.a[1] += d; o.b[1] += d; } }
+        else if (k === 'rotdeg') o.rot = v * RAD;
+        else if (k === 's') { const d = ITEM_MAP[o.itemType]; o.s = Math.max(0.1, v); o.w = d.w * o.s; o.d = d.d * o.s; o.h = d.h * o.s; }
+        else if (k === 'h' && isBoxy(o)) { const b = acBase(o); o.h = Math.max(0.05, v); o.y = b + o.h / 2; }
+        else o[k] = (k === 'w' || k === 'd' || k === 'h') ? Math.max(0.02, v) : v;
+        if (o.kind === 'wall') { const ch = state.objects.filter(c => c.hostId === o.id); /* openings stay in place */ void ch; }
+        pushHistory(); rebuildScene();
+      });
+    }
+    function acEraseSel() {
+      const ids = new Set(acTargets()); if (!ids.size) return;
+      state.objects = state.objects.filter(o => !ids.has(o.id) && !ids.has(o.hostId));
+      AC.sel.clear(); selectedId = null; pushHistory(); rebuildScene();
+    }
+
+    function acCoreInit() {
+      acLayerFix(); acLevels();
+      const st = document.createElement('style');
+      st.textContent = `
+#ac-snap { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border:2px solid #facc15; pointer-events:none; display:none; z-index:15; }
+#ac-snap span { position:absolute; left:16px; top:-2px; white-space:nowrap; font:600 11px Inter,system-ui,sans-serif; color:#facc15; text-shadow:0 0 3px #000,0 0 3px #000; }
+#ac-rband { position:absolute; border:1px solid #4a90e2; background:rgba(74,144,226,.14); pointer-events:none; display:none; z-index:14; }
+#ac-rband.cross { border-style:dashed; border-color:#4ade80; background:rgba(74,222,128,.12); }
+#ac-props { position:absolute; right:56px; top:210px; width:250px; max-height:calc(100% - 230px); overflow:auto; z-index:20; display:none; background:rgba(35,44,56,.97); border:1px solid #46546a; border-radius:6px; color:#e5ecf4; font:12px Inter,system-ui,sans-serif; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+#ac-props .hd { display:flex; padding:7px 10px; border-bottom:1px solid #394558; font-weight:700; } #ac-props .x { margin-left:auto; cursor:pointer; font-size:18px; line-height:1; color:#aeb9c8; }
+#acp-body { padding:8px 10px; display:flex; flex-direction:column; gap:6px; } #acp-body .mut { color:#8fa0b5; font-size:11px; }
+#acp-body label { display:flex; justify-content:space-between; align-items:center; gap:8px; } #acp-body input, #acp-body select { width:118px; height:24px; background:#1d2530 !important; color:#e5ecf4; border:1px solid #46546a; border-radius:3px; padding:0 6px; }
+#acp-body .row { display:flex; gap:6px; } #acp-body .b { height:24px; padding:0 10px; border-radius:3px; border:1px solid #46546a; background:#2f3a49; color:#e5ecf4; cursor:pointer; }`;
+      document.head.appendChild(st);
+      const mk = document.createElement('div'); mk.id = 'ac-snap'; mk.innerHTML = '<span></span>'; wrap.appendChild(mk); AC.marker = mk;
+      const rb = document.createElement('div'); rb.id = 'ac-rband'; wrap.appendChild(rb); AC.rband = rb;
+      acPropsBuild(); acRefreshLevelUI();
+
+      // click / drag handling in the select tool
+      let drag = null;
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target !== renderer.domElement || e.button !== 0) return;
+        if (AC.pick) {
+          e.stopImmediatePropagation(); e.preventDefault();
+          const p = acGroundPoint(e); if (!p) return;
+          const cb = AC.pick.cb; AC.pick = null; AC.refPt = null; acMarker(null); cb(p); return;
+        }
+        if (currentTool !== 'select') return;
+        if (e.shiftKey) {   // add / remove from selection
+          updatePointer(e);
+          const hits = raycaster.intersectObjects(modelGroup.children, true); const id = hits.length ? acOk(ownerId(hits[0].object)) : null;
+          if (id) { if (selectedId && !AC.sel.has(selectedId)) AC.sel.add(selectedId); if (AC.sel.has(id)) AC.sel.delete(id); else AC.sel.add(id); selectedId = id; rebuildScene(); }
+          e.stopImmediatePropagation(); e.preventDefault(); return;
+        }
+        drag = { x: e.clientX, y: e.clientY, moved: false };
+      }, true);
+      window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
+        if (!drag.moved) return;
+        const rect = wrap.getBoundingClientRect(); const rb2 = AC.rband;
+        rb2.style.display = ''; rb2.classList.toggle('cross', e.clientX < drag.x);
+        rb2.style.left = Math.min(drag.x, e.clientX) - rect.left + 'px'; rb2.style.top = Math.min(drag.y, e.clientY) - rect.top + 'px';
+        rb2.style.width = Math.abs(e.clientX - drag.x) + 'px'; rb2.style.height = Math.abs(e.clientY - drag.y) + 'px';
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (!drag) return; const d = drag; drag = null; AC.rband.style.display = 'none';
+        if (d.moved && dragMode == null) acRectSelect(d.x, d.y, e.clientX, e.clientY, e.clientX < d.x, false);
+        else if (!d.moved) { AC.sel.clear(); const o = findObj(selectedId); if (o && o.grp) { acExpandGroups(); rebuildScene(); } }
+      });
+      renderer.domElement.addEventListener('pointermove', (e) => { if (AC.pick || ['wall', 'line', 'rect', 'circle', 'roof'].includes(currentTool)) updatePointer(e); });
+
+      window.addEventListener('keydown', (e) => {
+        if (!acReady || studioHidden() || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === 'F3') { e.preventDefault(); acToggle('osnap'); }
+        else if (e.key === 'F8') { e.preventDefault(); acToggle('ortho'); }
+        else if (e.key === 'F10') { e.preventDefault(); acToggle('polar'); }
+        else if (e.key === 'Escape') { acCancel(); AC.sel.clear(); rebuildScene(); }
+        else if (e.key === 'Delete' || e.key === 'Backspace') { if (acTargets().length) { e.preventDefault(); acEraseSel(); } }
+        else if ((e.ctrlKey || e.metaKey) && e.key === '1') { e.preventDefault(); acShowProps(true); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); state.objects.forEach(o => { if (acOk(o.id)) AC.sel.add(o.id); }); rebuildScene(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && acTargets().length) { e.preventDefault(); acCommand('COPY', ''); }
+      }, true);
+
+      // level controls
+      const ls = document.getElementById('ac-level');
+      if (ls) ls.onchange = () => acSetLevel(ls.value);
+      const lm = document.getElementById('ac-levelmode'); if (lm) lm.onchange = () => { AC.levelMode = lm.value; AC.cands = null; rebuildScene(); };
+      const la = document.getElementById('ac-addlevel'); if (la) la.onclick = () => acCommand('LEVEL', 'ADD');
+      const lc = document.getElementById('ac-copyup'); if (lc) lc.onclick = () => acCommand('COPYLEVEL', '');
+      const pb = document.getElementById('cad-props'); if (pb) pb.onclick = () => acShowProps();
+      document.querySelectorAll('#cad-toggles [data-tg]').forEach(b => { if (['osnap', 'ortho', 'polar'].includes(b.dataset.tg)) b.onclick = () => acToggle(b.dataset.tg); });
+      acReady = true;
+      acSyncToggles();
+    }
+    function acShowProps(on) { const p = AC.props; const show = on == null ? getComputedStyle(p).display === 'none' : on; p.style.display = show ? 'block' : 'none'; if (show) acPropsRefresh(); }
+    function acToggle(k) { AC[k] = !AC[k]; if (k === 'ortho' && AC.ortho) AC.polar = false; if (k === 'polar' && AC.polar) AC.ortho = false; acSyncToggles(); say(`${k.toUpperCase()} ${AC[k] ? 'on' : 'off'}`); }
+    function acSyncToggles() { document.querySelectorAll('#cad-toggles [data-tg]').forEach(b => { if (['osnap', 'ortho', 'polar'].includes(b.dataset.tg)) b.classList.toggle('on', !!AC[b.dataset.tg]); }); }
+
+    // =====================================================================
+    //  part 2: edit commands, levels/slab/stairs, blocks, dimensions, solids
+    // =====================================================================
+    function acShift(o, dx, dz, dy) {
+      if (o.x != null) { o.x += dx; o.z += dz; if (o.y != null) o.y += dy; }
+      for (const k of ['a', 'b', 'tip', 'at']) if (Array.isArray(o[k]) && o[k].length === 3) o[k] = [o[k][0] + dx, o[k][1] + dy, o[k][2] + dz];
+      if (o.segs) o.segs = o.segs.map(s => s.map(p => [p[0] + dx, p[1] + dy, p[2] + dz]));
+      if (o.x == null && o.y != null && !o.a) o.y += dy;
+    }
+    function acMapXZ(o, f) {
+      if (o.x != null && o.z != null) { const p = f(o.x, o.z); o.x = p[0]; o.z = p[1]; }
+      for (const k of ['a', 'b', 'tip', 'at']) if (Array.isArray(o[k]) && o[k].length === 3) { const p = f(o[k][0], o[k][2]); o[k] = [p[0], o[k][1], p[1]]; }
+      if (o.segs) o.segs = o.segs.map(s => s.map(q => { const p = f(q[0], q[2]); return [p[0], q[1], p[1]]; }));
+    }
+    function acWithChildren(ids) { const s = new Set(ids); state.objects.forEach(o => { if (o.hostId && s.has(o.hostId)) s.add(o.id); }); return [...s]; }
+    function acCloneSet(ids, xf) {
+      const map = new Map(), out = [];
+      acWithChildren(ids).forEach(id => { const o = findObj(id); if (!o) return; const c = JSON.parse(JSON.stringify(o)); c.id = uid(); map.set(id, c.id); out.push(c); });
+      out.forEach(c => { if (c.hostId && map.has(c.hostId)) c.hostId = map.get(c.hostId); if (xf) xf(c); state.objects.push(c); });
+      return out;
+    }
+    function acDone(msg) { pushHistory(); rebuildScene(); if (msg) { say(msg); cmdLog(msg); } }
+    function acNeedSel(cmd) { const ids = acTargets(); if (!ids.length) { cmdLog(`${cmd}: select objects first (click, shift-click or drag a window), then run it again.`); say(`${cmd}: select objects first.`); return null; } return ids; }
+    const num = (s, d) => { const v = parseFloat(s); return isNaN(v) ? d : v; };
+
+    // ----- segments (lines and wall centre-lines) -----
+    const segOf = (o) => (o.kind === 'line' ? [[o.a[0], o.a[2]], [o.b[0], o.b[2]]] : o.kind === 'wall' ? acSegs(o)[0] : null);
+    function setSeg(o, a, b) {
+      if (o.kind === 'line') { o.a = [a[0], o.a[1], a[1]]; o.b = [b[0], o.b[1], b[1]]; return; }
+      const w = makeWallObj({ x: a[0], z: a[1], y: o.y - o.h / 2 }, { x: b[0], z: b[1], y: o.y - o.h / 2 });
+      if (w) { o.x = w.x; o.z = w.z; o.w = w.w; o.rot = w.rot; }
+    }
+    function acNearSeg(p, skipId) {
+      let best = null, bd = 1.0;
+      for (const o of state.objects) {
+        if (o.id === skipId || acLevelHidden(o)) continue; const s = segOf(o); if (!s) continue;
+        const vx = s[1][0] - s[0][0], vz = s[1][1] - s[0][1], L2 = vx * vx + vz * vz || 1e-9;
+        let t = ((p.x - s[0][0]) * vx + (p.z - s[0][1]) * vz) / L2; t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(s[0][0] + vx * t - p.x, s[0][1] + vz * t - p.z);
+        if (d < bd) { bd = d; best = { o, s, t }; }
+      }
+      return best;
+    }
+    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    function acTrim(p) {
+      const hit = acNearSeg(p); if (!hit) { say('Trim: click on a line or wall.'); return; }
+      const { o, s, t } = hit; const ts = [];
+      for (const q of state.objects) { if (q.id === o.id || acLevelHidden(q)) continue; for (const e of (q.kind === 'line' || q.kind === 'wall' ? acSegs(q) : acEdgeSegs(q))) { const r = segInt(s[0], s[1], e[0], e[1]); if (r && r.t > 1e-4 && r.t < 1 - 1e-4) ts.push(r.t); } }
+      const lo = Math.max(-1, ...ts.filter(v => v < t)), hi = Math.min(2, ...ts.filter(v => v > t));
+      const hasLo = ts.some(v => v < t), hasHi = ts.some(v => v > t);
+      if (!hasLo && !hasHi) { state.objects = state.objects.filter(q => q.id !== o.id && q.hostId !== o.id); acDone('Trim: nothing to cut against, object removed.'); return; }
+      const A = s[0], B = s[1];
+      if (hasLo && hasHi) { const c = JSON.parse(JSON.stringify(o)); c.id = uid(); setSeg(c, lerp2(A, B, hi), B); state.objects.push(c); setSeg(o, A, lerp2(A, B, lo)); }
+      else if (hasLo) setSeg(o, A, lerp2(A, B, lo)); else setSeg(o, lerp2(A, B, hi), B);
+      acDone('Trimmed.');
+    }
+    function acExtend(p) {
+      const hit = acNearSeg(p); if (!hit) { say('Extend: click near the end of a line or wall.'); return; }
+      const { o, s, t } = hit; const atEnd = t > 0.5; const e = atEnd ? s[1] : s[0], f = atEnd ? s[0] : s[1];
+      const dx = e[0] - f[0], dz = e[1] - f[1], L = Math.hypot(dx, dz) || 1;
+      const far = [e[0] + dx / L * 500, e[1] + dz / L * 500]; let bt = null, bx = null;
+      for (const q of state.objects) { if (q.id === o.id || acLevelHidden(q)) continue; for (const sg of acEdgeSegs(q)) { const r = segInt(e, far, sg[0], sg[1]); if (r && r.t > 1e-5 && (bt == null || r.t < bt)) { bt = r.t; bx = [r.x, r.z]; } } }
+      if (!bx) { say('Extend: no boundary found beyond that end.'); return; }
+      atEnd ? setSeg(o, s[0], bx) : setSeg(o, bx, s[1]); acDone('Extended.');
+    }
+    function lineX(s1, s2) {   // infinite line intersection
+      const d = (s1[1][0] - s1[0][0]) * (s2[1][1] - s2[0][1]) - (s1[1][1] - s1[0][1]) * (s2[1][0] - s2[0][0]);
+      if (Math.abs(d) < 1e-9) return null;
+      const t = ((s2[0][0] - s1[0][0]) * (s2[1][1] - s2[0][1]) - (s2[0][1] - s1[0][1]) * (s2[1][0] - s2[0][0])) / d;
+      return [s1[0][0] + t * (s1[1][0] - s1[0][0]), s1[0][1] + t * (s1[1][1] - s1[0][1])];
+    }
+    function acFilletChamfer(mode, val, p1, p2) {
+      const h1 = acNearSeg(p1), h2 = acNearSeg(p2, h1 && h1.o.id);
+      if (!h1 || !h2) { say('Pick two lines or walls near the corner.'); return; }
+      const X = lineX(h1.s, h2.s); if (!X) { say('Those lines are parallel.'); return; }
+      const keep = (h, p) => { const [a, b] = h.s; const side = (q) => (q[0] - X[0]) * (p.x - X[0]) + (q[1] - X[1]) * (p.z - X[1]); return side(a) >= side(b) ? a : b; };
+      const e1 = keep(h1, p1), e2 = keep(h2, p2);
+      const u = (e) => { const L = Math.hypot(e[0] - X[0], e[1] - X[1]) || 1; return [(e[0] - X[0]) / L, (e[1] - X[1]) / L]; };
+      const u1 = u(e1), u2 = u(e2);
+      let d = 0;
+      if (mode === 'F' && val > 0) { const cosT = u1[0] * u2[0] + u1[1] * u2[1], th = Math.acos(Math.max(-1, Math.min(1, cosT))); d = val / Math.tan(th / 2); }
+      if (mode === 'C') d = val;
+      const T1 = [X[0] + u1[0] * d, X[1] + u1[1] * d], T2 = [X[0] + u2[0] * d, X[1] + u2[1] * d];
+      setSeg(h1.o, e1, T1); setSeg(h2.o, e2, T2);
+      const y = h1.o.kind === 'line' ? h1.o.a[1] : acLevelY() + 0.05, lay = h1.o.layerId;
+      const L = (a, b) => state.objects.push({ id: uid(), name: 'Line', kind: 'line', a: [a[0], y, a[1]], b: [b[0], y, b[1]], layerId: lay });
+      if (mode === 'C' && d > 0) L(T1, T2);
+      if (mode === 'F' && val > 0 && h1.o.kind === 'line' && h2.o.kind === 'line') {
+        const cosT = u1[0] * u2[0] + u1[1] * u2[1], th = Math.acos(Math.max(-1, Math.min(1, cosT)));
+        const bis = [u1[0] + u2[0], u1[1] + u2[1]], bl = Math.hypot(bis[0], bis[1]) || 1, cd = val / Math.sin(th / 2);
+        const C = [X[0] + bis[0] / bl * cd, X[1] + bis[1] / bl * cd];
+        const a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]); let a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]); let da = a2 - a1;
+        while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        let prev = T1; for (let i = 1; i <= 8; i++) { const a = a1 + da * i / 8, q = [C[0] + val * Math.cos(a), C[1] + val * Math.sin(a)]; L(prev, q); prev = q; }
+      }
+      acDone(mode === 'F' ? 'Filleted.' : 'Chamfered.');
+    }
+
+    // ----- the command dispatcher -----
+    function acPickObj(q, cb) { AC.pick = { cb, obj: true }; AC.refPt = null; cmdLog(q); say(q); }
+    function acCommand(c, a) {
+      const A = (a || '').trim();
+      switch (c) {
+        case 'COPY': case 'CO': case 'CP': {
+          const ids = acNeedSel('COPY'); if (!ids) return true;
+          acPick('COPY: pick the base point', (b) => {
+            const again = (p) => { const dx = p.x - b.x, dz = p.z - b.z; const c2 = acCloneSet(ids, (o) => acShift(o, dx, dz, 0)); pushHistory(); rebuildScene(); cmdLog(`Copied ${c2.length}. Pick another point, or Esc/Enter to finish.`); acPick('COPY: pick the next point', again, [b.x, b.z]); };
+            acPick('COPY: pick the second point', again, [b.x, b.z]);
+          });
+          return true;
+        }
+        case 'MIRROR': case 'MI': {
+          const ids = acNeedSel('MIRROR'); if (!ids) return true;
+          acPick('MIRROR: first point of the mirror line', (p1) => acPick('MIRROR: second point of the mirror line', (p2) => {
+            acAsk('Delete the original objects? [Y/N] <N>', (ans) => {
+              const dx = p2.x - p1.x, dz = p2.z - p1.z, L = Math.hypot(dx, dz) || 1, d = [dx / L, dz / L];
+              const refl = (x, z) => { const vx = x - p1.x, vz = z - p1.z, k = vx * d[0] + vz * d[1]; return [p1.x + 2 * k * d[0] - vx, p1.z + 2 * k * d[1] - vz]; };
+              const cl = acCloneSet(ids, (o) => { acMapXZ(o, refl); if (o.rot != null) { const v = [Math.cos(o.rot), -Math.sin(o.rot)], k = v[0] * d[0] + v[1] * d[1], r = [2 * k * d[0] - v[0], 2 * k * d[1] - v[1]]; o.rot = -Math.atan2(r[1], r[0]); } });
+              if (/^y/i.test(ans)) { const del = new Set(acWithChildren(ids)); state.objects = state.objects.filter(o => !del.has(o.id) || cl.includes(o)); }
+              acDone(`Mirrored ${cl.length} object(s).`);
+            });
+          }, [p1.x, p1.z]));
+          return true;
+        }
+        case 'ARRAY': case 'AR': {
+          const ids = acNeedSel('ARRAY'); if (!ids) return true;
+          acAsk('ARRAY: [R]ectangular or [P]olar? <R>', (t) => {
+            if (/^p/i.test(t)) {
+              acAsk('ARRAY: number of items (including the original)', (n) => acAsk('ARRAY: angle to fill in degrees <360>', (ang) => acPick('ARRAY: pick the centre point', (cen) => {
+                const N = Math.max(2, Math.round(num(n, 6))), tot = num(ang, 360) * RAD, step = tot / (Math.abs(tot - 2 * Math.PI) < 1e-6 ? N : N - 1);
+                for (let i = 1; i < N; i++) { const th = step * i, c1 = Math.cos(th), s1 = Math.sin(th);
+                  acCloneSet(ids, (o) => { acMapXZ(o, (x, z) => { const dx = x - cen.x, dn = -(z - cen.z); return [cen.x + dx * c1 - dn * s1, cen.z - (dx * s1 + dn * c1)]; }); if (o.rot != null) o.rot += th; }); }
+                acDone(`Polar array of ${N}.`);
+              })));
+            } else {
+              acAsk('ARRAY: rows, columns (e.g. 2,3)', (rc) => acAsk('ARRAY: row spacing, column spacing in metres (e.g. 3,4)', (sp) => {
+                const [r, cc] = rc.split(/[ ,]+/).map(v => Math.max(1, Math.round(num(v, 1)))), [rs, cs] = sp.split(/[ ,]+/).map(v => num(v, 2));
+                for (let i = 0; i < r; i++) for (let j = 0; j < (cc || 1); j++) { if (!i && !j) continue; acCloneSet(ids, (o) => acShift(o, j * (cs || rs), -i * rs, 0)); }
+                acDone(`Array ${r} x ${cc || 1}.`);
+              }));
+            }
+          });
+          return true;
+        }
+        case 'ROTATE': case 'RO': {
+          const ids = acNeedSel('ROTATE'); if (!ids) return true;
+          acPick('ROTATE: pick the base point', (b) => acAsk('ROTATE: angle in degrees (counter-clockwise is positive)', (ang) => {
+            const th = num(ang, 0) * RAD, c1 = Math.cos(th), s1 = Math.sin(th);
+            acWithChildren(ids).forEach(id => { const o = findObj(id); acMapXZ(o, (x, z) => { const dx = x - b.x, dn = -(z - b.z); return [b.x + dx * c1 - dn * s1, b.z - (dx * s1 + dn * c1)]; }); if (o.rot != null) o.rot += th; });
+            acDone(`Rotated ${num(ang, 0)}°.`);
+          }));
+          return true;
+        }
+        case 'SCALE': case 'SC': {
+          const ids = acNeedSel('SCALE'); if (!ids) return true;
+          acPick('SCALE: pick the base point', (b) => acAsk('SCALE: scale factor (e.g. 2 or 0.5)', (f) => {
+            const k = num(f, 1); if (k <= 0) return;
+            acWithChildren(ids).forEach(id => { const o = findObj(id);
+              acMapXZ(o, (x, z) => [b.x + (x - b.x) * k, b.z + (z - b.z) * k]);
+              for (const key of ['w', 'h', 'd', 'size', 'rise']) if (o[key] != null) o[key] *= k;
+              if (o.s != null) o.s *= k; if (o.y != null && !o.a) o.y = b.y + (o.y - b.y) * k; if (o.a) { o.a[1] = b.y + (o.a[1] - b.y) * k; o.b[1] = b.y + (o.b[1] - b.y) * k; } });
+            acDone(`Scaled by ${k}.`);
+          }));
+          return true;
+        }
+        case 'OFFSET': case 'O': {
+          acAsk('OFFSET: distance in metres', (d) => { const dist = Math.abs(num(d, 0.5));
+            const again = () => acPick('OFFSET: click the line or wall to offset (Esc to finish)', (p) => { const h = acNearSeg(p); if (!h) { again(); return; }
+              acPick('OFFSET: click the side to offset towards', (q) => {
+                const s = h.s, vx = s[1][0] - s[0][0], vz = s[1][1] - s[0][1], L = Math.hypot(vx, vz) || 1, nx = -vz / L, nz = vx / L;
+                const side = ((q.x - s[0][0]) * nx + (q.z - s[0][1]) * nz) >= 0 ? 1 : -1;
+                const c2 = JSON.parse(JSON.stringify(h.o)); c2.id = uid(); setSeg(c2, [s[0][0] + nx * dist * side, s[0][1] + nz * dist * side], [s[1][0] + nx * dist * side, s[1][1] + nz * dist * side]);
+                state.objects.push(c2); acDone('Offset created.'); again();
+              }); });
+            again(); });
+          return true;
+        }
+        case 'TRIM': case 'TR': { const again = () => acPick('TRIM: click the part to remove (Esc or Enter to finish)', (p) => { acTrim(p); again(); }); again(); return true; }
+        case 'EXTEND': case 'EX': { const again = () => acPick('EXTEND: click near the end to extend (Esc or Enter to finish)', (p) => { acExtend(p); again(); }); again(); return true; }
+        case 'FILLET': case 'F': case 'CHAMFER': case 'CHA': {
+          const mode = c[0] === 'F' ? 'F' : 'C';
+          acAsk(mode === 'F' ? 'FILLET: radius <0>' : 'CHAMFER: distance <0.5>', (r) => { const v = num(r, mode === 'F' ? 0 : 0.5);
+            acPick('Pick the first line or wall', (p1) => acPick('Pick the second line or wall', (p2) => acFilletChamfer(mode, v, p1, p2))); });
+          return true;
+        }
+        case 'ERASE': if (acTargets().length) { acEraseSel(); return true; } return false;
+        case 'SELECTALL': state.objects.forEach(o => { if (acOk(o.id)) AC.sel.add(o.id); }); rebuildScene(); cmdLog(`${AC.sel.size} selected.`); return true;
+        case 'ORTHO': acToggle('ortho'); return true;
+        case 'POLAR': acToggle('polar'); return true;
+        case 'OSNAP': acToggle('osnap'); return true;
+        case 'PROPERTIES': case 'PR': case 'PROPS': acShowProps(true); return true;
+        case 'UCS': cmdLog('UCS: a custom user coordinate system is not available. Coordinates are world X (east) and Y (north).'); return true;
+        case 'LEVEL': case 'LV': {
+          if (/^ADD/i.test(A)) { acAsk('LEVEL: name of the new level', (nm) => acAsk('LEVEL: elevation in metres', (el) => { const id = acAddLevel(nm, num(el, 3)); acSetLevel(id); })); return true; }
+          const m = acLevels().find(l => l.id === A || l.name.toLowerCase().startsWith(A.toLowerCase()) && A);
+          if (m) { acSetLevel(m.id); return true; }
+          cmdLog('Levels: ' + acLevels().map(l => `${l.name} +${l.elev}`).join(' · ') + '   (LEVEL ADD, or LEVEL <name>)'); return true;
+        }
+        case 'COPYLEVEL': {
+          const lv = acLevels(), i = lv.indexOf(acLvl());
+          let to = lv[i + 1]; if (!to) { const h = acAddLevel(`Level ${lv.length + 1}`, acLvl().elev + 3); to = lv.find(l => l.id === h); }
+          const n = acCopyLevel(acLvl().id, to.id); acRefreshLevelUI(); cmdLog(`Copied ${n} object(s) from ${acLvl().name} to ${to.name}.`); say(`Copied ${n} object(s) to ${to.name}.`); return true;
+        }
+        case 'SLAB': {
+          const mk = (x0, z0, x1, z1) => { const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0); if (w < 0.3 || d < 0.3) { say('Slab too small.'); return; }
+            const y = acLevelY(); state.objects.push({ id: uid(), name: 'Floor Slab', kind: 'box', x: (x0 + x1) / 2, y: y - 0.1, z: (z0 + z1) / 2, w, h: 0.2, d, matId: state.activeMatId, layerId: state.activeLayerId }); acDone(`Floor slab ${w.toFixed(2)} x ${d.toFixed(2)} m at ${acLvl().name}.`); };
+          if (/AUTO/i.test(A)) {
+            const y = acLevelY(), walls = state.objects.filter(o => o.kind === 'wall' && Math.abs(acBase(o) - y) < 0.2);
+            if (!walls.length) { cmdLog('SLAB AUTO: no walls on this level.'); return true; }
+            let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; walls.forEach(o => acFoot(o).corners.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); })); mk(x0, z0, x1, z1); return true;
+          }
+          acPick('SLAB: first corner', (p) => acPick('SLAB: opposite corner', (q) => mk(p.x, p.z, q.x, q.z), [p.x, p.z]));
+          return true;
+        }
+        case 'STAIRS': case 'ST': {
+          acPick('STAIRS: pick the bottom of the stair', (p) => acPick('STAIRS: pick the top end (sets direction and run)', (q) => {
+            const lv = acLevels(), nxt = lv[lv.indexOf(acLvl()) + 1], rise0 = nxt ? nxt.elev - acLvl().elev : 3;
+            acAsk(`STAIRS: width in metres <1.0>`, (w) => acAsk(`STAIRS: total rise in metres <${rise0}>`, (r) => {
+              const rise = num(r, rise0), n = Math.max(2, Math.round(rise / 0.17)); const y = acLevelY();
+              state.objects.push({ id: uid(), name: 'Staircase', kind: 'stairs', a: [p.x, y, p.z], b: [q.x, y, q.z], w: num(w, 1), rise, n, matId: state.activeMatId, layerId: state.activeLayerId });
+              acDone(`Staircase: ${n} steps, riser ${(rise / n * 1000).toFixed(0)} mm, run ${Math.hypot(q.x - p.x, q.z - p.z).toFixed(2)} m.`);
+            }));
+          }, [p.x, p.z]));
+          return true;
+        }
+        case 'BLOCK': {
+          const ids = acNeedSel('BLOCK'); if (!ids) return true;
+          acAsk('BLOCK: name for the new block', (nm) => acPick('BLOCK: pick the base (insertion) point', (b) => {
+            const objs = acWithChildren(ids).map(id => JSON.parse(JSON.stringify(findObj(id))));
+            objs.forEach(o => { acShift(o, -b.x, -b.z, -b.y); });
+            (state.blocks || (state.blocks = {}))[nm.trim() || 'Block'] = objs; if (itemsReady) itemsRender();
+            cmdLog(`Block "${nm}" saved with ${objs.length} object(s). Use INSERT ${nm}, or the Items panel (Blocks).`);
+          }));
+          return true;
+        }
+        case 'INSERT': case 'BLOCKS': {
+          const bl = state.blocks || {}; const names = Object.keys(bl);
+          if (!A) { cmdLog(names.length ? 'Blocks: ' + names.join(', ') + '  (INSERT <name>)' : 'No blocks yet. Select objects and run BLOCK.'); return true; }
+          const nm = names.find(n => n.toLowerCase() === A.toLowerCase()); if (!nm) { cmdLog(`No block named "${A}".`); return true; }
+          acInsertBlock(nm); return true;
+        }
+        case 'DIM': case 'DIMLINEAR': case 'DLI': {
+          acPick('DIM: first point (snap to a corner to make it follow the object)', (p) => acPick('DIM: second point', (q) => acPick('DIM: click where the dimension line goes', (r) => {
+            const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, off = (r.x - p.x) * nx + (r.z - p.z) * nz;
+            const refOf = (pt) => (pt.ref && pt.ref.id ? { id: pt.ref.id, lx: pt.ref.lx || 0, lz: pt.ref.lz || 0 } : null);
+            state.objects.push({ id: uid(), name: 'Dimension', kind: 'dim', a: [p.x, acLevelY() + 0.05, p.z], b: [q.x, acLevelY() + 0.05, q.z], off, refA: refOf(p), refB: refOf(q), layerId: state.activeLayerId });
+            acDone('Dimension added.' + (refOf(p) || refOf(q) ? ' It updates when the object changes.' : ''));
+          }, [p.x, p.z]), [p.x, p.z]));
+          return true;
+        }
+        case 'DIMSTYLE': {
+          const ds = state.dimStyle || (state.dimStyle = { units: 'm', decimals: 2, size: 0.3 });
+          acAsk(`DIMSTYLE: units m / mm / ft <${ds.units}>`, (u) => acAsk(`DIMSTYLE: decimals <${ds.decimals}>`, (d) => acAsk(`DIMSTYLE: text height in metres <${ds.size}>`, (s) => {
+            if (/^(m|mm|ft)$/i.test(u)) ds.units = u.toLowerCase(); ds.decimals = Math.max(0, Math.min(4, Math.round(num(d, ds.decimals)))); ds.size = Math.max(0.05, num(s, ds.size));
+            acDone(`Dimension style: ${ds.units}, ${ds.decimals} decimals, text ${ds.size} m.`);
+          })));
+          return true;
+        }
+        case 'MLEADER': case 'MLD': {
+          acPick('MLEADER: click the point to point at', (p) => acPick('MLEADER: click where the text goes', (q) => acAsk('MLEADER: text', (t) => {
+            const y = acLevelY() + 0.05; state.objects.push({ id: uid(), name: 'Leader', kind: 'mleader', tip: [p.x, y, p.z], at: [q.x, y + 0.6, q.z], text: t || 'Note', layerId: state.activeLayerId }); acDone('Leader added.');
+          }), [p.x, p.z]));
+          return true;
+        }
+        case 'REVOLVE': case 'REV': {
+          acPick('REVOLVE: pick the axis (centre) point', (p) => acAsk('REVOLVE: profile as radius,height pairs, e.g. 0.5,0 0.5,1 0.2,1.5 0,1.7', (t) => {
+            const nums = t.split(/[\s;]+/).map(s => s.split(',').map(Number)).filter(a => a.length === 2 && !a.some(isNaN));
+            if (nums.length < 2) { cmdLog('REVOLVE: need at least two radius,height pairs.'); return; }
+            state.objects.push({ id: uid(), name: 'Revolved solid', kind: 'lathe', x: p.x, y: acLevelY(), z: p.z, prof: nums, matId: state.activeMatId, layerId: state.activeLayerId }); acDone('Revolved solid created.');
+          }));
+          return true;
+        }
+        case 'LOFT': {
+          acPick('LOFT: pick the centre of the base', (p) => acAsk('LOFT: base width,depth in metres (e.g. 4,3)', (b) => acAsk('LOFT: top width,depth (e.g. 2,1)', (t) => acAsk('LOFT: height in metres', (h) => {
+            const [w1, d1] = b.split(/[ ,]+/).map(v => num(v, 2)), [w2, d2] = t.split(/[ ,]+/).map(v => num(v, 1)), H = num(h, 3);
+            state.objects.push({ id: uid(), name: 'Lofted solid', kind: 'loft', x: p.x, y: acLevelY() + H / 2, z: p.z, w: w1, d: d1, w2, d2, h: H, rot: 0, matId: state.activeMatId, layerId: state.activeLayerId }); acDone('Lofted solid created.');
+          }))));
+          return true;
+        }
+        case 'SWEEP': {
+          const lines = acTargets().map(findObj).filter(o => o && o.kind === 'line'); if (!lines.length) { cmdLog('SWEEP: select one or more lines to use as the path.'); return true; }
+          acAsk('SWEEP: profile width,height in metres (e.g. 0.2,0.3)', (pr) => { const [pw, ph] = pr.split(/[ ,]+/).map(v => num(v, 0.2));
+            const segs = lines.map(l => [l.a.slice(), l.b.slice()]);
+            state.objects = state.objects.filter(o => !lines.includes(o));
+            state.objects.push({ id: uid(), name: 'Swept solid', kind: 'sweep', segs, pw, ph, matId: state.activeMatId, layerId: state.activeLayerId }); AC.sel.clear(); acDone('Swept solid created from the path.'); });
+          return true;
+        }
+        case 'UNION': case 'UNI': { const ids = acNeedSel('UNION'); if (!ids) return true; if (ids.length < 2) { cmdLog('UNION: select two or more objects.'); return true; } const g = 'g' + Date.now(); ids.forEach(id => { findObj(id).grp = g; }); acDone(`Grouped ${ids.length} objects. They now select and move together.`); return true; }
+        case 'SUBTRACT': case 'SU': case 'INTERSECT': case 'IN': {
+          const isInt = c === 'INTERSECT' || c === 'IN';
+          acPickObj(`${isInt ? 'INTERSECT' : 'SUBTRACT'}: click the first box`, (i1) => acPickObj(`${isInt ? 'INTERSECT' : 'SUBTRACT'}: click the second box`, (i2) => {
+            const A1 = findObj(i1), B1 = findObj(i2);
+            const ok = (o) => o && o.kind === 'box' && !(o.rot);
+            if (!ok(A1) || !ok(B1) || A1.id === B1.id) { cmdLog('Boolean: needs two unrotated box objects (rectangles, slabs, columns).'); return; }
+            const ab = (o) => ({ x: [o.x - o.w / 2, o.x + o.w / 2], y: [o.y - o.h / 2, o.y + o.h / 2], z: [o.z - o.d / 2, o.z + o.d / 2] });
+            const a1 = ab(A1), b1 = ab(B1), I = {}; let ov = true;
+            for (const k of ['x', 'y', 'z']) { I[k] = [Math.max(a1[k][0], b1[k][0]), Math.min(a1[k][1], b1[k][1])]; if (I[k][1] - I[k][0] < 1e-4) ov = false; }
+            if (!ov) { cmdLog('Boolean: the two boxes do not overlap.'); return; }
+            const mk = (r, src) => ({ id: uid(), name: src.name, kind: 'box', x: (r.x[0] + r.x[1]) / 2, y: (r.y[0] + r.y[1]) / 2, z: (r.z[0] + r.z[1]) / 2, w: r.x[1] - r.x[0], h: r.y[1] - r.y[0], d: r.z[1] - r.z[0], matId: src.matId, layerId: src.layerId });
+            const out = [];
+            if (isInt) out.push(mk(I, A1));
+            else {   // A minus B, as up to six boxes
+              const cur = { x: a1.x.slice(), y: a1.y.slice(), z: a1.z.slice() };
+              for (const k of ['x', 'y', 'z']) {
+                if (I[k][0] > cur[k][0] + 1e-4) { const r = { x: cur.x.slice(), y: cur.y.slice(), z: cur.z.slice() }; r[k] = [cur[k][0], I[k][0]]; out.push(mk(r, A1)); }
+                if (I[k][1] < cur[k][1] - 1e-4) { const r = { x: cur.x.slice(), y: cur.y.slice(), z: cur.z.slice() }; r[k] = [I[k][1], cur[k][1]]; out.push(mk(r, A1)); }
+                cur[k] = I[k].slice();
+              }
+            }
+            state.objects = state.objects.filter(o => o.id !== A1.id && o.id !== B1.id); state.objects.push(...out); AC.sel.clear(); selectedId = out[0] ? out[0].id : null;
+            acDone(isInt ? 'Intersection created.' : `Subtracted: result is ${out.length} box(es).`);
+          }));
+          return true;
+        }
+        case 'LAYLOCK': case 'LAYUNLOCK': { const l = state.layers.find(x => x.name.toLowerCase() === A.toLowerCase() || x.id === A); if (!l) { cmdLog('Layer not found.'); return true; } l.locked = c === 'LAYLOCK'; renderLayers(); cmdLog(`Layer ${l.name} ${l.locked ? 'locked' : 'unlocked'}.`); return true; }
+        case 'DXFOUT': acDxfOut(/PLAN|2D/i.test(A) ? 'plan' : '3d'); return true;
+        case 'DXFIN': acDxfIn(); return true;
+        case 'SCHEDULE': peOpen('sched'); return true;
+        case 'SECTION': peOpen('sect'); return true;
+      }
+      return false;
+    }
+    function acInsertBlock(nm) {
+      const objs = (state.blocks || {})[nm]; if (!objs) return;
+      const again = () => acPick(`INSERT "${nm}": click the insertion point (Esc to finish)`, (p) => {
+        const map = new Map(); const cl = objs.map(o => { const c2 = JSON.parse(JSON.stringify(o)); map.set(o.id, c2.id = uid()); return c2; });
+        cl.forEach(c2 => { if (c2.hostId && map.has(c2.hostId)) c2.hostId = map.get(c2.hostId); acShift(c2, p.x, p.z, p.y); state.objects.push(c2); });
+        pushHistory(); rebuildScene(); again();
+      });
+      again();
+    }
+    // typed coordinates for the line / wall tools
+    function acTypedPoint(txt) {
+      const ref = currentTool === 'line' && lineStart ? [lineStart[0], lineStart[2]] : (placeStart ? [placeStart.x, placeStart.z] : null);
+      const p = acParsePoint(txt, ref); if (!p) return false;
+      const y = acLevelY();
+      if (currentTool === 'line') {
+        const q = [p.x, y + 0.05, p.z];
+        if (!lineStart) lineStart = q; else { state.objects.push({ id: uid(), name: 'Line', kind: 'line', a: lineStart, b: q, layerId: state.activeLayerId }); lineStart = q; pushHistory(); rebuildScene(); }
+        cmdLog(`Point ${p.x.toFixed(3)}, ${(-p.z).toFixed(3)}`); return true;
+      }
+      if (currentTool === 'wall') {
+        if (!placeStart) { placeStart = { x: p.x, z: p.z, y }; say('Wall: type or click the end point.'); }
+        else if (!commitWall(placeStart, { x: p.x, z: p.z, y: placeStart.y })) { placeStart = null; clearGhost(); }
+        cmdLog(`Point ${p.x.toFixed(3)}, ${(-p.z).toFixed(3)}`); return true;
+      }
+      return false;
+    }
+    function acToolHook(t) {
+      if (!acReady || acToolHook.busy) return;
+      const map = { rotate: 'ROTATE', scale: 'SCALE', offset: 'OFFSET', dimension: 'DIM' };
+      if (map[t]) { acToolHook.busy = true; setTool('select'); acToolHook.busy = false; acCommand(map[t], ''); }
+    }
+
+    // ---------- builders for the new object kinds ----------
+    function acText(txt, size, color) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+      g.font = '700 64px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,15,24,0.9)'; g.strokeText(txt, 256, 64); g.fillStyle = color; g.fillText(txt, 256, 64);
+      const tex = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      sp.scale.set(size * 4, size, 1); sp.renderOrder = 10; return sp;
+    }
+    function acBuild(o, H) {
+      const g = new THREE.Group();
+      const mdef = getMatDef(o.matId);
+      const mat = () => { const m = new THREE.MeshStandardMaterial({ color: H.faceColor(mdef), map: H.useTex ? mdef.texture : null, bumpMap: H.useTex ? mdef.bump : null, bumpScale: 2, ...pbrFor(mdef.id, 0.8),
+        emissive: H.sel ? 0x1d4ed8 : 0, emissiveIntensity: H.sel ? 0.18 : 0 }); if (mdef.opacity < 1) { m.transparent = true; m.opacity = mdef.opacity; } return m; };
+      const edge = (mesh) => { if (state.showEdges) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), new THREE.LineBasicMaterial({ color: H.edgeCol(o.id) }))); return mesh; };
+      const add = (geom, x, y, z, ry) => { const m = new THREE.Mesh(geom, mat()); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = m.receiveShadow = true; edge(m); g.add(m); return m; };
+      if (o.kind === 'stairs') {
+        const dx = o.b[0] - o.a[0], dz = o.b[2] - o.a[2], run = Math.hypot(dx, dz) || 1, n = o.n || 16, rh = o.rise / n, tr = run / n;
+        const grp = new THREE.Group(); grp.position.set(o.a[0], o.a[1], o.a[2]); grp.rotation.y = Math.atan2(dx, dz);
+        for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(o.w, (i + 1) * rh, tr), mat()); m.position.set(0, (i + 1) * rh / 2, (i + 0.5) * tr); m.castShadow = m.receiveShadow = true; edge(m); grp.add(m); }
+        g.add(grp);
+      } else if (o.kind === 'lathe') {
+        const pts = o.prof.map(p => new THREE.Vector2(Math.max(0, p[0]), p[1]));
+        const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), mat()); m.material.side = THREE.DoubleSide; m.position.set(o.x, o.y, o.z); m.castShadow = m.receiveShadow = true; g.add(m);
+      } else if (o.kind === 'loft') {
+        const hw1 = o.w / 2, hd1 = o.d / 2, hw2 = o.w2 / 2, hd2 = o.d2 / 2, hh = o.h / 2;
+        const v = [[-hw1, -hh, -hd1], [hw1, -hh, -hd1], [hw1, -hh, hd1], [-hw1, -hh, hd1], [-hw2, hh, -hd2], [hw2, hh, -hd2], [hw2, hh, hd2], [-hw2, hh, hd2]];
+        const quads = [[0, 1, 2, 3].reverse(), [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+        const pos = [], uv = []; quads.forEach(q => { [[0, 1, 2], [0, 2, 3]].forEach(t => t.forEach(i => { pos.push(...v[q[i]]); uv.push(i === 0 || i === 3 ? 0 : 1, i < 2 ? 0 : 1); })); });
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, mat()); m.material.side = THREE.DoubleSide; m.position.set(o.x, o.y, o.z); m.castShadow = m.receiveShadow = true; edge(m); g.add(m);
+      } else if (o.kind === 'sweep') {
+        o.segs.forEach(s => { const dx = s[1][0] - s[0][0], dz = s[1][2] - s[0][2], dy = s[1][1] - s[0][1], L = Math.hypot(dx, dz) || 0.01;
+          const m = add(new THREE.BoxGeometry(L + o.pw, o.ph, o.pw), (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 + o.ph / 2, (s[0][2] + s[1][2]) / 2, -Math.atan2(dz, dx)); void dy; void m; });
+      } else if (o.kind === 'dim') {
+        const res = (r, p) => { const t = r && findObj(r.id); if (t) { const w = acWorld(t, r.lx, r.lz); return [w[0], p[1], w[1]]; } return p; };
+        const A = res(o.refA, o.a), B = res(o.refB, o.b); o.a = A; o.b = B;
+        const dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 0.001, ux = dx / L, uz = dz / L, nx = -uz, nz = ux, off = o.off || 0.5, sg = off >= 0 ? 1 : -1, y = A[1];
+        const V = (x, z) => new THREE.Vector3(x, y, z);
+        const A2 = V(A[0] + nx * off, A[2] + nz * off), B2 = V(B[0] + nx * off, B[2] + nz * off), t = 0.12;
+        const pts = [V(A[0] + nx * 0.05 * sg, A[2] + nz * 0.05 * sg), V(A2.x + nx * 0.15 * sg, A2.z + nz * 0.15 * sg), V(B[0] + nx * 0.05 * sg, B[2] + nz * 0.05 * sg), V(B2.x + nx * 0.15 * sg, B2.z + nz * 0.15 * sg), A2, B2];
+        [A2, B2].forEach(q => { pts.push(V(q.x - (ux + nx) * t, q.z - (uz + nz) * t), V(q.x + (ux + nx) * t, q.z + (uz + nz) * t)); });
+        const ls = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: H.sel ? 0x38bdf8 : 0xffd54a, depthTest: false })); ls.renderOrder = 9; g.add(ls);
+        const size = (state.dimStyle && state.dimStyle.size) || 0.3, sp = acText(fmtM(L), size, H.sel ? '#7dd3fc' : '#ffd54a'); sp.position.set((A2.x + B2.x) / 2 + nx * size * 0.8 * sg, y + 0.02, (A2.z + B2.z) / 2 + nz * size * 0.8 * sg); g.add(sp);
+      } else if (o.kind === 'mleader') {
+        const col = H.sel ? 0x38bdf8 : 0xffffff, a = new THREE.Vector3(...o.tip), b = new THREE.Vector3(...o.at);
+        const ls = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: col, depthTest: false })); ls.renderOrder = 9; g.add(ls);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 10), new THREE.MeshBasicMaterial({ color: col })); cone.position.copy(a).lerp(b, 0.05); cone.lookAt(b); cone.rotateX(-Math.PI / 2); g.add(cone);
+        const size = (state.dimStyle && state.dimStyle.size) || 0.3; const sp = acText(o.text, size, '#ffffff'); sp.position.copy(b).add(new THREE.Vector3(size * 2, size * 0.5, 0)); g.add(sp);
+      }
+      return g;
+    }
+
+    // =====================================================================
+    //  part 3: DXF in/out, schedules, section drawings
+    // =====================================================================
+    function acLineColor(o) {
+      const l = state.layers.find(x => x.id === o.layerId);
+      if (l && l.color && /^#[0-9a-f]{6}$/i.test(l.color)) { const c = new THREE.Color(l.color); if ((c.r + c.g + c.b) / 3 > 0.3) return c.getHex(); }
+      return 0xe5edf7;
+    }
+    // ---------- DXF out ----------
+    function acDxfOut(mode) {
+      const clean = (s) => String(s || '0').replace(/[^A-Za-z0-9_$-]/g, '_').toUpperCase().slice(0, 30) || '0';
+      const lay = (o) => { const l = state.layers.find(x => x.id === o.layerId); return clean(l ? l.name : '0'); };
+      const kindLayer = (o) => ({ wall: 'A-WALL', window: 'A-GLAZ', door: 'A-DOOR', roof: 'A-ROOF', stairs: 'A-STRS', dim: 'A-DIMS', mleader: 'A-ANNO', box: 'A-MASS', loft: 'A-MASS', lathe: 'A-MASS', sweep: 'A-MASS' })[o.kind] || (o.kind === 'item' ? ({ Vehicles: 'A-VEHICLE', Plants: 'A-PLANT' })[ITEM_MAP[o.itemType] && ITEM_MAP[o.itemType].cat] || 'A-FURN' : lay(o));
+      const used = new Set(['0']); const ent = []; const w = (c, v) => ent.push(String(c), String(v));
+      const P = (x, y, z) => [x, -z, y];
+      const line = (L, a, b) => { used.add(L); w(0, 'LINE'); w(8, L); [[10, a], [11, b]].forEach(([c, p]) => { const q = P(...p); w(c, q[0].toFixed(4)); w(c + 10, q[1].toFixed(4)); w(c + 20, q[2].toFixed(4)); }); };
+      const text = (L, p, h, t, rot) => { used.add(L); const q = P(...p); w(0, 'TEXT'); w(8, L); w(10, q[0].toFixed(4)); w(20, q[1].toFixed(4)); w(30, q[2].toFixed(4)); w(40, h); w(1, t); if (rot) w(50, rot); };
+      if (mode === '3d') {
+        const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+        modelGroup.traverse(m => {
+          if (!m.isMesh || !m.geometry) return; const id = ownerId(m), o = id && findObj(id); const L = o ? (o.kind === 'item' ? kindLayer(o) : lay(o)) : '0'; used.add(L);
+          m.updateWorldMatrix(true, false); const g = m.geometry, pos = g.attributes.position, idx = g.index;
+          const n = idx ? idx.count : pos.count;
+          for (let i = 0; i < n; i += 3) {
+            const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+            a.fromBufferAttribute(pos, i0).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pos, i2).applyMatrix4(m.matrixWorld);
+            w(0, '3DFACE'); w(8, L);
+            [a, b, c, c].forEach((v, k) => { const q = P(v.x, v.y, v.z); w(10 + k, q[0].toFixed(4)); w(20 + k, q[1].toFixed(4)); w(30 + k, q[2].toFixed(4)); });
+          }
+        });
+        state.objects.filter(o => o.kind === 'line').forEach(o => line(lay(o), o.a, o.b));
+      } else {
+        for (const o of state.objects) {
+          if (o.kind === 'line') { line(lay(o), o.a, o.b); continue; }
+          const L = kindLayer(o), y = acBase(o);
+          if (o.kind === 'stairs') { const dx = o.b[0] - o.a[0], dz = o.b[2] - o.a[2], l2 = Math.hypot(dx, dz) || 1, nx = -dz / l2 * o.w / 2, nz = dx / l2 * o.w / 2;
+            const c = [[o.a[0] + nx, o.a[2] + nz], [o.b[0] + nx, o.b[2] + nz], [o.b[0] - nx, o.b[2] - nz], [o.a[0] - nx, o.a[2] - nz]]; for (let i = 0; i < 4; i++) line(L, [c[i][0], y, c[i][1]], [c[(i + 1) % 4][0], y, c[(i + 1) % 4][1]]);
+            for (let i = 1; i < (o.n || 12); i++) { const t = i / (o.n || 12); line(L, [c[0][0] + (c[1][0] - c[0][0]) * t, y, c[0][1] + (c[1][1] - c[0][1]) * t], [c[3][0] + (c[2][0] - c[3][0]) * t, y, c[3][1] + (c[2][1] - c[3][1]) * t]); } continue; }
+          if (o.kind === 'dim') { line(L, o.a, o.b); text(L, [(o.a[0] + o.b[0]) / 2, o.a[1], (o.a[2] + o.b[2]) / 2], 0.25, fmtM(Math.hypot(o.b[0] - o.a[0], o.b[2] - o.a[2]))); continue; }
+          if (o.kind === 'mleader') { line(L, o.tip, o.at); text(L, o.at, 0.25, o.text); continue; }
+          const host = o.hostId && findObj(o.hostId); const oo = (o.kind === 'window' || o.kind === 'door') ? { ...o, d: (host && host.d) || 0.2 } : o;
+          const f = acFoot(oo); if (!f) continue; const c = f.corners;
+          for (let i = 0; i < 4; i++) line(L, [c[i][0], y, c[i][1]], [c[(i + 1) % 4][0], y, c[(i + 1) % 4][1]]);
+        }
+      }
+      const out = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(used.size)];
+      [...used].forEach((n, i) => out.push('0', 'LAYER', '2', n, '70', '0', '62', String(7 - (i % 6)), '6', 'CONTINUOUS'));
+      out.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...ent, '0', 'ENDSEC', '0', 'EOF');
+      peDownload(new Blob([out.join('\n')], { type: 'application/dxf' }), mode === '3d' ? 'archstudio_3d.dxf' : 'archstudio_plan.dxf');
+      cmdLog(`DXF written (${mode === '3d' ? '3D faces' : '2D plan'}, ${used.size} layers). Open it in AutoCAD, BricsCAD or LibreCAD.`);
+    }
+    // ---------- DXF in ----------
+    function acDxfIn() {
+      let inp = document.getElementById('ac-dxf-file');
+      if (!inp) { inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.dxf'; inp.id = 'ac-dxf-file'; inp.style.display = 'none'; document.body.appendChild(inp);
+        inp.onchange = () => { const f = inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { acDxfParse(String(r.result)); } catch (e) { cmdLog('DXF import failed: ' + e.message); } }; r.readAsText(f); inp.value = ''; }; }
+      inp.click();
+    }
+    function acDxfParse(txt) {
+      const L = txt.split(/\r?\n/); const segs = []; let i = 0;
+      while (i < L.length - 1 && L[i].trim() !== 'ENTITIES') i++;
+      let cur = null; const flush = () => {
+        if (!cur) return;
+        const addSeg = (x1, y1, x2, y2) => segs.push({ l: cur.layer, a: [x1, y1], b: [x2, y2] });
+        if (cur.t === 'LINE' && cur.p.length >= 2) addSeg(cur.p[0][0], cur.p[0][1], cur.p[1][0], cur.p[1][1]);
+        else if (cur.t === 'LWPOLYLINE' || cur.t === 'POLYLINE') { const p = cur.p; for (let k = 0; k + 1 < p.length; k++) addSeg(p[k][0], p[k][1], p[k + 1][0], p[k + 1][1]); if ((cur.flag & 1) && p.length > 2) addSeg(p[p.length - 1][0], p[p.length - 1][1], p[0][0], p[0][1]); }
+        else if (cur.t === 'CIRCLE' && cur.p.length && cur.r) { const [cx, cy] = cur.p[0]; let px = cx + cur.r, py = cy; for (let k = 1; k <= 24; k++) { const a = k / 24 * Math.PI * 2, qx = cx + cur.r * Math.cos(a), qy = cy + cur.r * Math.sin(a); addSeg(px, py, qx, qy); px = qx; py = qy; } }
+        cur = null;
+      };
+      for (i = i + 1; i < L.length - 1; i += 2) {
+        const code = parseInt(L[i].trim(), 10), val = L[i + 1].trim();
+        if (code === 0) { flush(); if (val === 'ENDSEC') break; if (['LINE', 'LWPOLYLINE', 'POLYLINE', 'CIRCLE'].includes(val)) cur = { t: val, layer: '0', p: [], flag: 0, r: 0, pend: null };
+          else if (val === 'VERTEX' && cur && cur.t === 'POLYLINE') cur.vtx = true; else if (val !== 'VERTEX' && val !== 'SEQEND') cur = null; continue; }
+        if (!cur) continue;
+        if (code === 8) cur.layer = val; else if (code === 70) cur.flag = parseInt(val, 10) || 0; else if (code === 40 && cur.t === 'CIRCLE') cur.r = parseFloat(val);
+        else if (code === 10) { cur.pend = parseFloat(val); } else if (code === 20 && cur.pend != null) { cur.p.push([cur.pend, parseFloat(val)]); cur.pend = null; }
+        else if (code === 11) cur.px2 = parseFloat(val); else if (code === 21 && cur.px2 != null) { cur.p.push([cur.px2, parseFloat(val)]); cur.px2 = null; }
+      }
+      flush();
+      if (!segs.length) { cmdLog('DXF: no lines, polylines or circles found (only 2D linework is imported).'); return; }
+      let mx = 0; segs.forEach(s => { mx = Math.max(mx, Math.abs(s.a[0]), Math.abs(s.a[1]), Math.abs(s.b[0]), Math.abs(s.b[1])); });
+      const guess = mx > 2000 ? 'mm' : mx > 300 ? 'cm' : 'm';
+      const u = (window.prompt(`DXF units? Type m, cm or mm (${segs.length} segments found, largest coordinate ${Math.round(mx)})`, guess) || guess).toLowerCase();
+      const k = u === 'mm' ? 0.001 : u === 'cm' ? 0.01 : 1; const y = acLevelY() + 0.05;
+      segs.slice(0, 30000).forEach(s => {
+        let ly = state.layers.find(l => l.name.toUpperCase() === s.l.toUpperCase());
+        if (!ly) { ly = { id: 'dxf_' + s.l, name: s.l, visible: true, color: '#cbd5e1', locked: false }; state.layers.push(ly); }
+        state.objects.push({ id: uid(), name: 'Line', kind: 'line', a: [s.a[0] * k, y, -s.a[1] * k], b: [s.b[0] * k, y, -s.b[1] * k], layerId: ly.id });
+      });
+      renderLayers(); acDone(`Imported ${Math.min(segs.length, 30000)} line segments from DXF (${u}).`); zoomExtents();
+    }
+
+    // ---------- schedules ----------
+    function acScheduleData() {
+      const lv = acLevels(); const g = new Map();
+      const vis = (o) => { const l = state.layers.find(x => x.id === o.layerId); return !l || l.visible !== false; };
+      state.objects.filter(o => (o.kind === 'window' || o.kind === 'door') && vis(o)).forEach(o => {
+        const sill = Math.max(0, acBase(o) - acLevelOf(o).elev), key = `${o.kind}|${o.w.toFixed(2)}|${o.h.toFixed(2)}|${sill.toFixed(2)}`;
+        if (!g.has(key)) g.set(key, { kind: o.kind, w: o.w, h: o.h, sill, qty: 0, lv: new Set() }); const r = g.get(key); r.qty++; r.lv.add(acLevelOf(o).name);
+      });
+      const rows = [...g.values()].sort((a, b) => (a.kind === b.kind ? b.w * b.h - a.w * a.h : a.kind < b.kind ? 1 : -1));
+      let nw = 0, nd = 0; rows.forEach(r => { r.mark = r.kind === 'window' ? 'W' + (++nw) : 'D' + (++nd); r.area = r.w * r.h * r.qty; });
+      const walls = lv.map(l => { const ws = state.objects.filter(o => o.kind === 'wall' && acLevelOf(o).id === l.id && vis(o)); const len = ws.reduce((s, o) => s + o.w - o.d, 0), area = ws.reduce((s, o) => s + (o.w - o.d) * o.h, 0);
+        const op = state.objects.filter(o => (o.kind === 'window' || o.kind === 'door') && acLevelOf(o).id === l.id).reduce((s, o) => s + o.w * o.h, 0); return { name: l.name, count: ws.length, len, area: Math.max(0, area - op) }; }).filter(w => w.count);
+      const slabs = state.objects.filter(o => o.kind === 'box' && /slab/i.test(o.name || '')); const stairs = state.objects.filter(o => o.kind === 'stairs');
+      return { rows, walls, slabs: { n: slabs.length, area: slabs.reduce((s, o) => s + o.w * o.d, 0) }, stairs };
+    }
+    function acScheduleHTML() {
+      const d = acScheduleData(); const mm = (v) => Math.round(v * 1000);
+      let h = '<h4>Door and window schedule</h4>';
+      h += d.rows.length ? `<table class="pe-table"><thead><tr><th>Mark</th><th>Type</th><th class="r">Width mm</th><th class="r">Height mm</th><th class="r">Sill mm</th><th class="r">Qty</th><th>Level</th><th class="r">Area m²</th></tr></thead><tbody>${d.rows.map(r => `<tr><td><b>${r.mark}</b></td><td>${r.kind === 'window' ? 'Window' : 'Door'}</td><td class="r">${mm(r.w)}</td><td class="r">${mm(r.h)}</td><td class="r">${mm(r.sill)}</td><td class="r">${r.qty}</td><td>${[...r.lv].join(', ')}</td><td class="r">${r.area.toFixed(2)}</td></tr>`).join('')}</tbody></table>` : '<p class="pe-note">No windows or doors yet. Use the Window and Door tools on a wall.</p>';
+      h += '<h4 style="margin-top:14px">Walls by level</h4>';
+      h += d.walls.length ? `<table class="pe-table"><thead><tr><th>Level</th><th class="r">Walls</th><th class="r">Length m</th><th class="r">Net area m²</th></tr></thead><tbody>${d.walls.map(w => `<tr><td>${w.name}</td><td class="r">${w.count}</td><td class="r">${w.len.toFixed(2)}</td><td class="r">${w.area.toFixed(2)}</td></tr>`).join('')}</tbody></table>` : '<p class="pe-note">No walls yet.</p>';
+      h += `<h4 style="margin-top:14px">Other</h4><table class="pe-table"><tbody><tr><td>Floor slabs</td><td class="r">${d.slabs.n}</td><td class="r">${d.slabs.area.toFixed(1)} m²</td></tr><tr><td>Staircases</td><td class="r">${d.stairs.length}</td><td class="r">${d.stairs.map(s => s.n + ' steps').join(', ')}</td></tr></tbody></table>`;
+      return h;
+    }
+    function acScheduleCanvas() {
+      const d = acScheduleData(), c = document.createElement('canvas'); c.width = 1240; c.height = 1754; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.textBaseline = 'top'; g.fillStyle = '#111'; g.font = '700 38px Arial'; g.fillText('SCHEDULES', 70, 70);
+      g.font = '22px Arial'; g.fillStyle = '#444'; g.fillText(`${peEls.title.value || 'ArchStudio Project'}  ·  ${new Date().toLocaleDateString()}`, 70, 122);
+      let y = 180; const cols = [70, 190, 330, 480, 640, 780, 880, 1030]; const heads = ['Mark', 'Type', 'Width mm', 'Height mm', 'Sill mm', 'Qty', 'Level', 'Area m²'];
+      g.fillStyle = '#111'; g.fillRect(70, y, 1100, 38); g.fillStyle = '#fff'; g.font = '700 19px Arial'; heads.forEach((h, i) => g.fillText(h, cols[i] + 6, y + 9)); y += 38;
+      g.font = '18px Arial'; const mm = (v) => String(Math.round(v * 1000));
+      d.rows.forEach((r, k) => { g.fillStyle = k % 2 ? '#f3f4f6' : '#fff'; g.fillRect(70, y, 1100, 36); g.fillStyle = '#111';
+        [r.mark, r.kind === 'window' ? 'Window' : 'Door', mm(r.w), mm(r.h), mm(r.sill), String(r.qty), [...r.lv].join(', ').slice(0, 14), r.area.toFixed(2)].forEach((t, i) => g.fillText(t, cols[i] + 6, y + 9)); y += 36; });
+      y += 30; g.font = '700 26px Arial'; g.fillStyle = '#111'; g.fillText('Walls by level', 70, y); y += 40; g.font = '19px Arial';
+      d.walls.forEach(w => { g.fillText(`${w.name}: ${w.count} walls, ${w.len.toFixed(1)} m long, ${w.area.toFixed(1)} m² net`, 70, y); y += 30; });
+      y += 20; g.fillText(`Floor slabs: ${d.slabs.n} (${d.slabs.area.toFixed(1)} m²)    Staircases: ${d.stairs.length}`, 70, y);
+      return c;
+    }
+    function acExtraPages(pages) {
+      const sc = acScheduleCanvas(); pages.push({ w: 595, h: 842, pw: sc.width, ph: sc.height, jpeg: sc.toDataURL('image/jpeg', 0.92) });
+      if (AC.section) pages.push({ w: 1191, h: 842, pw: AC.section.canvas.width, ph: AC.section.canvas.height, jpeg: AC.section.jpeg });
+      return pages;
+    }
+
+    // ---------- section drawing (cut plane, hatch, levels) ----------
+    function acCutRect(o, axis, pos) {   // horizontal extent of an object where the plane cuts it
+      let oo = o;
+      if (o.kind === 'window' || o.kind === 'door') { const host = findObj(o.hostId); oo = { ...o, d: (host && host.d) || 0.25 }; }
+      const f = acFoot(oo); if (!f) return null; const c = f.corners, vals = [];
+      const k = axis === 'A' ? 1 : 0, m = axis === 'A' ? 0 : 1;
+      for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4]; const dp = p[k] - pos, dq = q[k] - pos;
+        if (dp === 0) vals.push(p[m]); if (dp * dq < 0) vals.push(p[m] + (q[m] - p[m]) * (dp / (dp - dq))); }
+      if (vals.length < 2) return null; return [Math.min(...vals), Math.max(...vals)];
+    }
+    function acBuildSection(axis, frac) {
+      if (!peR) { peR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); peR.setPixelRatio(1); peR.setClearColor(0xffffff, 1); peR.outputColorSpace = THREE.SRGBColorSpace; }
+      const W = 2100, H = 1485, sheet = document.createElement('canvas'); sheet.width = W; sheet.height = H; const ctx = sheet.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(20, 20, W - 40, H - 40);
+      const saved = { style: state.visualStyle, grid: state.showGrid, edges: state.showEdges, axes: state.showAxes, vm: viewMode, sel: selectedId, lm: AC.levelMode };
+      let bounds, pos;
+      try {
+        selectedId = null; viewMode = '3d'; AC.levelMode = 'all'; applyVisualStyle('hidden', true);
+        scene.background = new THREE.Color(0xffffff); gridHelper.visible = false; axesHelper.visible = false; if (IT.ghost) IT.ghost.visible = false;
+        bounds = sceneBounds(); const sz = bounds.getSize(new THREE.Vector3()), cen = bounds.getCenter(new THREE.Vector3());
+        pos = axis === 'A' ? bounds.min.z + sz.z * frac : bounds.min.x + sz.x * frac;
+        const plane = axis === 'A' ? new THREE.Plane(new THREE.Vector3(0, 0, -1), pos) : new THREE.Plane(new THREE.Vector3(-1, 0, 0), pos);
+        const cell = [40, 40, W - 80, H - 80 - 130 - 14], iw = cell[2] - 16, ih = cell[3] - 44, ix = cell[0] + 8, iy = cell[1] + 36;
+        const diag = sz.length() || 10, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, diag * 6);
+        cam.position.copy(cen).add(axis === 'A' ? new THREE.Vector3(0, 0, diag * 2) : new THREE.Vector3(diag * 2, 0, 0)); cam.lookAt(cen); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+        const cs = []; for (const X of [bounds.min.x, bounds.max.x]) for (const Y of [bounds.min.y, bounds.max.y]) for (const Z of [bounds.min.z, bounds.max.z]) cs.push(new THREE.Vector3(X, Y, Z).applyMatrix4(cam.matrixWorldInverse));
+        const mnU = Math.min(...cs.map(v => v.x)), mxU = Math.max(...cs.map(v => v.x)), mnV = Math.min(...cs.map(v => v.y)), mxV = Math.max(...cs.map(v => v.y));
+        let fw = (mxU - mnU) * 1.3, fh = (mxV - mnV) * 1.4; if (fw / fh < iw / ih) fw = fh * iw / ih; else fh = fw * ih / iw;
+        const cu = (mnU + mxU) / 2, cv = (mnV + mxV) / 2; cam.left = cu - fw / 2; cam.right = cu + fw / 2; cam.top = cv + fh / 2; cam.bottom = cv - fh / 2; cam.updateProjectionMatrix();
+        peR.setSize(iw, ih, false); peR.clippingPlanes = [plane]; peR.render(scene, cam); peR.clippingPlanes = []; ctx.drawImage(peR.domElement, ix, iy, iw, ih);
+        const pj = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam); return [ix + (v.x + 1) / 2 * iw, iy + (1 - v.y) / 2 * ih]; };
+        const P3 = (h, y) => (axis === 'A' ? pj(h, y, pos) : pj(pos, y, h));
+        // hatch pattern
+        const tile = document.createElement('canvas'); tile.width = tile.height = 12; const tg = tile.getContext('2d'); tg.strokeStyle = '#111'; tg.lineWidth = 1.1; tg.beginPath(); tg.moveTo(0, 12); tg.lineTo(12, 0); tg.moveTo(-3, 3); tg.lineTo(3, -3); tg.moveTo(9, 15); tg.lineTo(15, 9); tg.stroke();
+        const hatch = ctx.createPattern(tile, 'repeat');
+        const poly = (a, b, y0, y1) => [P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1)];
+        const drawPoly = (pts, fill, lw) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.strokeStyle = '#000'; ctx.lineWidth = lw; ctx.stroke(); };
+        const cuttable = state.objects.filter(o => (o.kind === 'wall' || (o.kind === 'box' && !/road|verge|grass|soil|excav|lawn/i.test(o.name || ''))) && o.h > 0.05);
+        cuttable.forEach(o => { const r = acCutRect(o, axis, pos); if (!r) return; drawPoly(poly(r[0], r[1], o.y - o.h / 2, o.y + o.h / 2), '#fff', 1); drawPoly(poly(r[0], r[1], o.y - o.h / 2, o.y + o.h / 2), hatch, 3.2); });
+        state.objects.filter(o => o.kind === 'window' || o.kind === 'door').forEach(o => { const r = acCutRect(o, axis, pos); if (!r) return; const y0 = o.y - o.h / 2, y1 = o.y + o.h / 2; drawPoly(poly(r[0], r[1], y0, y1), '#fff', 1.6);
+          if (o.kind === 'window') { const m = (r[0] + r[1]) / 2, a = P3(m - 0.02, y0), b = P3(m - 0.02, y1), c2 = P3(m + 0.02, y0), d2 = P3(m + 0.02, y1); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.moveTo(c2[0], c2[1]); ctx.lineTo(d2[0], d2[1]); ctx.stroke(); } });
+        // level datums
+        const hExt = axis === 'A' ? [bounds.min.x, bounds.max.x] : [bounds.min.z, bounds.max.z];
+        acLevels().forEach(l => { const a = P3(hExt[0], l.elev), b = P3(hExt[1], l.elev); ctx.save(); ctx.setLineDash([14, 6, 3, 6]); ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(a[0] - 30, a[1]); ctx.lineTo(b[0] + 30, b[1]); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = '#1d4ed8'; ctx.font = '700 17px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(`${l.elev >= 0 ? '+' : ''}${l.elev.toFixed(3)}  ${l.name.toUpperCase()}`, Math.min(b[0] + 36, ix + iw - 250), b[1] - 4); });
+        // overall height dim
+        const p0 = P3(hExt[0], bounds.min.y), p1 = P3(hExt[0], bounds.max.y); peDim(ctx, Math.max(p0[0] - 40, ix + 10), p0[1], Math.max(p0[0] - 40, ix + 10), p1[1], (bounds.max.y - bounds.min.y).toFixed(2) + ' m');
+        // frame, title and scale
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.strokeRect(cell[0], cell[1], cell[2], cell[3]);
+        const lab = axis === 'A' ? 'A–A' : 'B–B'; ctx.fillStyle = '#111'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = '700 24px Arial'; ctx.fillText(`SECTION ${lab}`, cell[0] + 14, cell[1] + 20);
+        const pxPerM = iw / fw, sc = PE_SCALES.find(v => v >= 4285.7 / pxPerM) || 10000; ctx.font = '600 15px Arial'; ctx.textAlign = 'right'; ctx.fillText(`Scale 1:${sc} @ A3  ·  looking ${axis === 'A' ? 'north' : 'west'}`, cell[0] + cell[2] - 14, cell[1] + 20);
+        // plan key (cut line)
+        const kx = ix + iw - 330, ky = iy + 8, kw = 310, kh = 230; ctx.fillStyle = '#fff'; ctx.fillRect(kx, ky, kw, kh); ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.strokeRect(kx, ky, kw, kh);
+        const bw = bounds.max.x - bounds.min.x || 1, bd = bounds.max.z - bounds.min.z || 1, ks = Math.min((kw - 30) / bw, (kh - 40) / bd), kox = kx + 15 + ((kw - 30) - bw * ks) / 2, koy = ky + 28 + ((kh - 40) - bd * ks) / 2;
+        ctx.strokeStyle = '#333'; ctx.lineWidth = 1; state.objects.filter(o => ['wall', 'box', 'roof'].includes(o.kind) && o.w > 0.5).forEach(o => { const f = acFoot(o); if (!f) return; ctx.beginPath(); f.corners.forEach((p, i) => { const X = kox + (p[0] - bounds.min.x) * ks, Y = koy + (p[1] - bounds.min.z) * ks; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); ctx.stroke(); });
+        ctx.strokeStyle = '#d00'; ctx.lineWidth = 2; ctx.setLineDash([8, 4]); ctx.beginPath();
+        if (axis === 'A') { const Y = koy + (pos - bounds.min.z) * ks; ctx.moveTo(kox - 8, Y); ctx.lineTo(kox + bw * ks + 8, Y); } else { const X = kox + (pos - bounds.min.x) * ks; ctx.moveTo(X, koy - 8); ctx.lineTo(X, koy + bd * ks + 8); } ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#d00'; ctx.font = '700 15px Arial'; ctx.textAlign = 'left'; ctx.fillText(`Cut ${lab}`, kx + 8, ky + 14);
+      } finally {
+        peR.clippingPlanes = []; selectedId = saved.sel; viewMode = saved.vm; AC.levelMode = saved.lm; applyVisualStyle(saved.style, true);
+        state.showGrid = saved.grid; state.showEdges = saved.edges; state.showAxes = saved.axes; rebuildScene(); cadSyncUI();
+      }
+      const ty = H - 40 - 130, tw = W - 80; ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(40, ty, tw, 130);
+      const cols = [0.4, 0.22, 0.14, 0.24], heads = ['PROJECT', 'SHEET', 'DATE', 'CUT POSITION'];
+      const vals = [peEls.title.value.trim() || 'ArchStudio Project', `SECTION ${axis === 'A' ? 'A–A' : 'B–B'}`, new Date().toLocaleDateString(), `${axis === 'A' ? 'Z' : 'X'} = ${pos.toFixed(2)} m`];
+      let cx = 40; cols.forEach((f, i) => { const cw = tw * f; ctx.strokeRect(cx, ty, cw, 130); ctx.fillStyle = '#555'; ctx.font = '600 15px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(heads[i], cx + 12, ty + 12); ctx.fillStyle = '#111'; ctx.font = i === 0 ? '700 34px Arial' : '700 24px Arial'; ctx.fillText(vals[i], cx + 12, ty + 52, cw - 24); cx += cw; });
+      return { canvas: sheet, png: sheet.toDataURL('image/png'), jpeg: sheet.toDataURL('image/jpeg', 0.92) };
+    }
+
+    matsInit();
     renderMaterials();
     renderLayers();
     cadInit();
     peInit();
     itemsInit();
+    acCoreInit();
     rebuildScene();
     setViewPreset('SW Isometric', true);
 

@@ -240,6 +240,8 @@
 #cad-tabs .rtab { padding:4px 12px; font-size:12px; color:#aeb9c8; cursor:pointer; border-radius:3px 3px 0 0; user-select:none; white-space:nowrap; }
 #cad-tabs .rtab:hover { color:#fff; background:#232c38; }
 #cad-tabs .rtab.active { background:#2b3544; color:#fff; box-shadow: inset 0 2px 0 #3b82f6; }
+#cad-row { flex-wrap:wrap; row-gap:4px; }
+#cad-row .cad-btn, #cad-row select, #cad-row .cad-lbl { white-space:nowrap; flex-shrink:0; }
 #cad-row select, #cad-row .cad-btn { font-size:11px; height:24px; border:1px solid #46546a; border-radius:2px; padding:0 8px; background:#1d2530; color:#e5ecf4; cursor:pointer; }
 #cad-row .cad-btn:hover { background:#3c4b60; }
 #cad-row .cad-btn.on { background:#2b5da8; border-color:#4a90e2; color:#fff; }
@@ -560,6 +562,11 @@
         <button class="cad-btn on" data-cad="callouts" title="Leader callouts that label the model parts">Callouts</button>
         <button class="cad-btn on" data-cad="cube" title="Show / hide ViewCube">ViewCube</button>
         <button class="cad-btn" id="cad-extents" title="Zoom extents">Zoom Extents</button>
+        <button class="cad-btn" id="cad-props" title="Edit the selected object (Ctrl+1)">Properties</button>
+        <span class="cad-lbl">Level</span><select id="ac-level" title="Active level: new objects are drawn at this height"></select>
+        <button class="cad-btn" id="ac-addlevel" title="Add a level">+ Level</button><button class="cad-btn" id="ac-copyup" title="Copy this level's objects to the next level">Copy up</button>
+        <select id="ac-levelmode" title="Which levels are shown"><option value="all">Show all levels</option><option value="below">Current and below</option><option value="current">Current only</option></select>
+        <div class="ribbon-sep"></div>
         <button class="cad-btn" id="cad-items" title="Chairs, beds, cars, plants and more">Items</button>
         <button class="cad-btn on" id="cad-plans" title="Plan sheet, cost estimate and exports">Plans &amp; Estimate</button>
         <button class="cad-btn" id="cad-save-png" title="Save the viewport as a PNG image">Save PNG</button>
@@ -743,6 +750,7 @@
     </form>
     <div id="cad-toggles">
       <button class="on" data-tg="model">MODEL</button>
+      <button data-tg="osnap" class="on">OSNAP</button><button data-tg="ortho">ORTHO</button><button data-tg="polar">POLAR</button>
       <button data-tg="grid">GRID</button>
       <button data-tg="edges">EDGES</button>
       <button data-tg="shadows">SHADOWS</button>
