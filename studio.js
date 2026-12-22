@@ -1,5 +1,6 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
     import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
     import { Sky } from 'three/addons/objects/Sky.js';
 
@@ -596,7 +597,7 @@
       const real = isReal();
       sky.visible = real;
       groundMesh.visible = real;
-      scene.background = real ? null : new THREE.Color(0x1a212d);
+      scene.background = real ? null : new THREE.Color(state.paperBg ? 0xffffff : 0x1a212d);
       scene.fog = real ? new THREE.Fog(HAZE, 90, 260) : null;
       scene.environment = real && envRT ? envRT.texture : null;
       scene.environmentIntensity = 0.55;
@@ -1422,10 +1423,14 @@
         }
 
         const geom = obj.kind === 'wall' ? makeWallGeometry(obj) : new THREE.BoxGeometry(obj.w, obj.h, obj.d);
+        if (obj.tiled && obj.kind === 'box') {   // repeat the texture every 2 m on the top face
+          const uv = geom.attributes.uv;
+          for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) * obj.w / 2, uv.getY(i) * obj.d / 2);
+        }
         const mdef = getMatDef(obj.matId);
         const mat = new THREE.MeshStandardMaterial({
-          color: faceColor(mdef),
-          map: useTex ? mdef.texture : null,
+          color: obj.tiled && !state.hiddenLine ? 0xffffff : faceColor(mdef),
+          map: useTex || (obj.tiled && !state.hiddenLine) ? mdef.texture : null,
           bumpMap: useTex ? mdef.bump : null, bumpScale: 2,
           ...pbrFor(mdef.id, 0.8),
           emissive: isSel(obj.id) ? 0x1d4ed8 : 0x000000,
@@ -1822,7 +1827,7 @@
     const MENUS = {
       file: [
         ['New', () => { state.objects = []; pushHistory(); rebuildScene(); }],
-        ['Load Sample Mansard Palace', () => { state.objects = buildSamplePalace(); pushHistory(); rebuildScene(); }],
+        ['Load Sample Mansard Palace', () => { state.paperBg = false; state.objects = buildSamplePalace(); pushHistory(); rebuildScene(); }],
         ['Save (localStorage)', () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state))],
         ['Export OBJ', () => document.getElementById('rb-export-obj').click()],
       ],
@@ -1868,7 +1873,7 @@
       ],
       extensions: [
         ['Load Construction Site', () => { state.objects = buildConstructionSite(); pushHistory(); rebuildScene(); }],
-        ['Load Mansard Palace', () => { state.objects = buildSamplePalace(); pushHistory(); rebuildScene(); }],
+        ['Load Mansard Palace', () => { state.paperBg = false; state.objects = buildSamplePalace(); pushHistory(); rebuildScene(); }],
         ['Add Excavator', () => document.getElementById('ext-add-excavator').click()],
       ],
       help: [
@@ -2057,7 +2062,48 @@
 
     // Ribbon actions
     document.getElementById('rb-new').onclick = () => { state.objects = []; selectedId = null; pushHistory(); rebuildScene(); };
-    document.getElementById('rb-sample').onclick = () => { state.objects = buildSamplePalace(); selectedId = null; pushHistory(); rebuildScene(); };
+    // ---- Furnished apartment sample (cut-away interior) ----
+    function buildSampleApartment() {
+      const objs = [];
+      const tags = [['Walls', '#94a3b8'], ['Floor', '#b78a54'], ['Kitchen', '#0d9488'], ['Island', '#a16207'], ['Living', '#6366f1'], ['Dining', '#db2777'], ['Bedroom', '#0ea5e9'], ['Bathroom', '#22c55e']];
+      for (const [id, color] of tags) if (!state.layers.some(l => l.id === id)) state.layers.push({ id, name: id, visible: true, color });
+      const wall = (ax, az, bx, bz, h = 2.6) => {
+        const o = makeWallObj({ x: ax, y: 0, z: az }, { x: bx, y: 0, z: bz });
+        Object.assign(o, { h, y: h / 2, matId: 'Color_000', layerId: 'Walls' }); objs.push(o); return o;
+      };
+      const door = (host, x, z) => objs.push({ id: uid(), name: 'Door', kind: 'door', hostId: host.id, x, y: 1.05, z, w: 0.95, h: 2.1, d: host.d, rot: host.rot, matId: 'Color_000', layerId: 'Walls' });
+      const put = (type, x, z, turn = 0, layerId = 'Living', y = 0) => {
+        const d = ITEM_MAP[type];
+        objs.push({ id: uid(), name: d.name, kind: 'item', itemType: type, x, y, z, rot: turn * Math.PI / 180, s: 1, w: d.w, h: d.h, d: d.d, matId: 'Color_000', layerId });
+      };
+      objs.push({ id: uid(), name: 'Oak floor', kind: 'box', x: 0, y: -0.05, z: -2, w: 12, h: 0.1, d: 12, matId: 'pine', layerId: 'Floor', tiled: true });
+      wall(-6, -8, 6, -8); wall(-6, -8, -6, 4); wall(6, -8, 6, 4, 1.1); wall(-6, 4, 6, 4, 0.9);
+      const mid = wall(-6, -4, 6, -4); door(mid, -0.45, -4); door(mid, 5.1, -4);
+      const split = wall(-1.4, -8, -1.4, -4); door(split, -1.4, -5);
+      const back = -4 + mid.d / 2;
+      put('kitchensink', -4.65, back + 0.33, 0, 'Kitchen'); put('uppers', -4.65, back + 0.2, 0, 'Kitchen');
+      put('rangecooker', -2.95, back + 0.33, 0, 'Kitchen'); put('hood', -2.95, back + 0.27, 0, 'Kitchen');
+      put('tallunit', -1.76, back + 0.34, 0, 'Kitchen');
+      put('island', -3.8, -1.25, 0, 'Island');
+      for (const x of [-4.5, -3.8, -3.1]) put('barstool', x, -0.4, 180, 'Island');
+      put('rug', 2.6, -1.8, 0, 'Living', 0.001);
+      put('modsofa', 2.9, back + 0.53, 0); put('wallart', 2.9, back + 0.03, 0);
+      put('modsofa', 0.65, -1.6, 90); put('coffee', 2.8, -1.7); put('mediaunit', 2.9, 0.15, 180);
+      put('arclamp', 4.7, back + 0.5); put('pot', 0.6, back + 0.5); put('pot', -5.45, 3.4);
+      put('bigtable', 1.9, 2.4, 0, 'Dining');
+      for (const x of [1.2, 1.9, 2.6]) { put('shellchair', x, 1.75, 0, 'Dining'); put('shellchair', x, 3.05, 180, 'Dining'); }
+      put('bed2', 2.2, -6.9, 0, 'Bedroom'); put('bedside', 0.9, -7.6, 0, 'Bedroom'); put('bedside', 3.5, -7.6, 0, 'Bedroom'); put('wardrobe', 5.55, -6.6, -90, 'Bedroom');
+      put('shower', -5.4, -7.4, 0, 'Bathroom'); put('toilet', -3.8, -7.55, 0, 'Bathroom'); put('basin', -2.6, -7.65, 0, 'Bathroom');
+      return objs;
+    }
+    function loadSampleApartment() {
+      state.objects = buildSampleApartment(); selectedId = null; state.showCallouts = false; state.paperBg = true; state.showGrid = false;
+      pushHistory(); goto3d(); renderLayers(); applyVisualStyle('cad', true); state.showGrid = false; rebuildScene(); cadSyncUI();
+      placeCam({ pos: [6.5, 10.5, 7.5], target: [0, 0, -1.8] }); controls.update();
+    }
+    document.getElementById('rb-apartment').onclick = loadSampleApartment;
+
+    document.getElementById('rb-sample').onclick = () => { state.paperBg = false; state.objects = buildSamplePalace(); selectedId = null; pushHistory(); rebuildScene(); };
     document.getElementById('rb-save').onclick = () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       document.getElementById('status-prompt').textContent = 'Model saved to browser storage.';
@@ -2164,7 +2210,7 @@
       pushHistory(); rebuildScene();
     };
     document.getElementById('ext-load-palace').onclick = () => {
-      state.objects = buildSamplePalace(); selectedId = null; pushHistory(); rebuildScene();
+      state.paperBg = false; state.objects = buildSamplePalace(); selectedId = null; pushHistory(); rebuildScene();
     };
     document.getElementById('ext-load-site').onclick = () => {
       state.objects = buildConstructionSite(); selectedId = null; pushHistory(); rebuildScene();
@@ -3374,6 +3420,76 @@
         B.cyl(0.07, 0.07, 0.8, -0.09, 0, 0, 0x2b3445); B.cyl(0.07, 0.07, 0.8, 0.09, 0, 0, 0x2b3445); B.box(0.4, 0.6, 0.22, 0, 0.8, 0, C.blue);
         B.box(0.08, 0.55, 0.08, -0.24, 0.85, 0, C.blue); B.box(0.08, 0.55, 0.08, 0.24, 0.85, 0, C.blue); B.sph(0.12, 0, 1.62, 0, C.skin); } },
     ];
+    // ---- Interior set: fitted kitchen, lounge and dining pieces ----
+    const OAK = 0xb07f4e, STONE = 0x6f7278, FAB = 0x9aa0a8, CUSH = 0x3f5672;
+    const soft = (B, w, h, d, x, y, z, c, r = 0.06) => B.addTo(B.g, new RoundedBoxGeometry(w, h, d, 3, r), c, x, y + h / 2, z, 0);
+    const legs = (B, hx, hz, h, c = C.black) => { for (const x of [-hx, hx]) for (const z of [-hz, hz]) B.cyl(0.018, 0.014, h, x, 0, z, c); };
+    const modSofa = (B, W) => {
+      soft(B, W, 0.28, 0.98, 0, 0.1, 0, FAB); soft(B, W, 0.45, 0.24, 0, 0.32, -0.37, FAB, 0.09);
+      for (const x of [-1, 1]) soft(B, 0.22, 0.26, 0.98, x * (W / 2 - 0.11), 0.34, 0, FAB, 0.08);
+      const s = (W - 0.44) / 2;
+      for (const x of [-s / 2, s / 2]) { soft(B, s - 0.02, 0.14, 0.72, x, 0.37, 0.11, 0xa9afb7); soft(B, 0.46, 0.34, 0.14, x, 0.52, -0.2, CUSH).rotation.x = -0.2; }
+      legs(B, W / 2 - 0.1, 0.4, 0.1);
+    };
+    const doors = (B, W, n, y, h, z, handleY) => {
+      const s = W / n;
+      for (let i = 0; i < n; i++) { const x = -W / 2 + s * (i + 0.5); B.box(s - 0.012, h, 0.02, x, y, z, C.white); B.box(Math.min(0.28, s * 0.5), 0.015, 0.02, x, handleY, z + 0.02, C.steel); }
+    };
+    ITEM_DEFS.push(
+      { id: 'modsofa', cat: 'Living', name: 'Modular sofa', w: 2.4, d: 0.98, h: 0.86, price: 900, build: (B) => modSofa(B, 2.4) },
+      { id: 'rug', cat: 'Living', name: 'Patterned rug', w: 3.4, d: 2.5, h: 0.02, price: 140, build: (B) => {
+        B.box(3.4, 0.012, 2.5, 0, 0, 0, 0x5d5248);
+        for (let i = -2; i <= 2; i++) for (let j = 0; j < 3; j++) { const x = i * 0.66, z = (j - 1) * 0.8;
+          B.box(0.54, 0.003, 0.66, x, 0.012, z, 0x8a7d6d); B.box(0.4, 0.003, 0.5, x, 0.014, z, 0x5d5248); B.box(0.2, 0.003, 0.28, x, 0.016, z, 0x8a7d6d); } } },
+      { id: 'wallart', cat: 'Living', name: 'Panoramic wall art', w: 3.0, d: 0.05, h: 1.9, price: 180, build: (B) => {
+        B.box(3.0, 0.95, 0.03, 0, 0.95, 0, C.black);
+        const cv = document.createElement('canvas'); cv.width = 768; cv.height = 240; const g = cv.getContext('2d');
+        g.fillStyle = '#f4efe6'; g.fillRect(0, 0, 768, 240);
+        const cols = ['#e4572e', '#f3a712', '#7b2d8e', '#2e86ab', '#d7263d', '#669900'];
+        for (let i = 0; i < 260; i++) { const x = 120 + ((i * 137) % 540), y = 30 + ((i * 89) % 180);
+          g.fillStyle = cols[i % 6]; g.globalAlpha = 0.28; g.beginPath(); g.ellipse(x, y, 6 + (i % 7) * 6, 4 + (i % 5) * 4, i, 0, 7); g.fill(); }
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+        const m = B.addTo(B.g, new THREE.PlaneGeometry(2.92, 0.87), C.white, 0, 1.425, 0.017, 0);
+        m.material = new THREE.MeshBasicMaterial({ map: tex }); } },
+      { id: 'mediaunit', cat: 'Living', name: 'Low media unit', w: 2.2, d: 0.42, h: 1.2, price: 320, build: (B) => {
+        B.box(2.2, 0.42, 0.42, 0, 0, 0, C.white); B.box(0.3, 0.02, 0.22, 0, 0.42, 0, C.black); B.box(0.06, 0.12, 0.04, 0, 0.44, 0, C.black);
+        B.box(1.25, 0.7, 0.05, 0, 0.52, 0, C.black); } },
+      { id: 'arclamp', cat: 'Living', name: 'Arc floor lamp', w: 1.3, d: 0.4, h: 2.0, price: 110, build: (B) => {
+        B.cyl(0.18, 0.18, 0.05, 0.6, 0, 0, C.black);
+        const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.6, 0.05, 0), new THREE.Vector3(0.55, 2.5, 0), new THREE.Vector3(-0.5, 1.65, 0));
+        B.addTo(B.g, new THREE.TubeGeometry(curve, 32, 0.014, 8), C.steel, 0, 0, 0, 0);
+        B.sph(0.17, -0.52, 1.56, 0, C.cream, 0.75); } },
+      { id: 'shellchair', cat: 'Living', name: 'Shell dining chair', w: 0.52, d: 0.52, h: 0.85, price: 55, build: (B) => {
+        soft(B, 0.48, 0.07, 0.46, 0, 0.43, 0, C.white, 0.03); soft(B, 0.48, 0.38, 0.07, 0, 0.47, -0.22, C.white, 0.03).rotation.x = -0.12;
+        soft(B, 0.36, 0.035, 0.34, 0, 0.5, 0.02, 0x3a3f47, 0.015); legs(B, 0.19, 0.19, 0.43, C.dwood); } },
+      { id: 'bigtable', cat: 'Living', name: 'Solid wood table', w: 2.2, d: 0.95, h: 0.76, price: 420, build: (B) => {
+        B.box(2.2, 0.06, 0.95, 0, 0.7, 0, OAK); for (const x of [-0.85, 0.85]) B.box(0.08, 0.7, 0.7, x, 0, 0, C.black);
+        B.cyl(0.09, 0.06, 0.2, 0, 0.76, 0, C.black); } },
+      { id: 'barstool', cat: 'Kitchen & Bath', name: 'Bar stool', w: 0.46, d: 0.46, h: 1.0, price: 65, build: (B) => {
+        legs(B, 0.17, 0.17, 0.66, C.dwood); B.box(0.36, 0.015, 0.015, 0, 0.25, 0.17, C.black);
+        soft(B, 0.44, 0.07, 0.42, 0, 0.66, 0, C.white, 0.03); soft(B, 0.42, 0.26, 0.06, 0, 0.7, -0.19, C.white, 0.025); soft(B, 0.32, 0.03, 0.3, 0, 0.73, 0.02, 0x3a3f47, 0.012); } },
+      { id: 'island', cat: 'Kitchen & Bath', name: 'Island with breakfast bar', w: 2.3, d: 1.2, h: 1.07, price: 1100, build: (B) => {
+        B.box(2.2, 0.86, 0.7, 0, 0, -0.2, C.white); B.box(2.3, 0.05, 0.76, 0, 0.86, -0.2, STONE);
+        B.box(2.3, 0.06, 0.45, 0, 1.01, 0.34, OAK); B.box(2.2, 1.01, 0.08, 0, 0, 0.14, C.white); B.box(0.06, 1.01, 0.45, 1.12, 0, 0.34, OAK); } },
+      { id: 'kitchensink', cat: 'Kitchen & Bath', name: 'Base units with sink', w: 2.4, d: 0.62, h: 1.25, price: 950, build: (B) => {
+        B.box(2.4, 0.08, 0.54, 0, 0, -0.04, C.black); B.box(2.4, 0.78, 0.58, 0, 0.08, -0.02, C.white); doors(B, 2.4, 4, 0.09, 0.76, 0.28, 0.74);
+        B.box(2.42, 0.05, 0.64, 0, 0.86, 0, STONE); B.box(2.4, 0.55, 0.02, 0, 0.91, -0.3, STONE);
+        B.box(0.7, 0.015, 0.42, -0.2, 0.91, 0.02, C.steel); B.box(0.6, 0.004, 0.32, -0.2, 0.926, 0.02, 0x555d68);
+        B.cyl(0.018, 0.018, 0.3, -0.2, 0.91, -0.22, C.steel); B.box(0.025, 0.025, 0.2, -0.2, 1.2, -0.13, C.steel); } },
+      { id: 'rangecooker', cat: 'Kitchen & Bath', name: 'Range cooker', w: 0.9, d: 0.62, h: 0.95, price: 780, build: (B) => {
+        B.box(0.9, 0.9, 0.6, 0, 0, -0.01, C.steel); B.box(0.9, 0.025, 0.62, 0, 0.9, 0, C.black);
+        B.box(0.78, 0.48, 0.02, 0, 0.18, 0.3, C.black); B.box(0.68, 0.025, 0.04, 0, 0.68, 0.33, C.steel);
+        for (const x of [-0.3, -0.1, 0.1, 0.3]) B.box(0.05, 0.05, 0.03, x, 0.79, 0.3, C.black);
+        for (const x of [-0.24, 0.24]) for (const z of [-0.14, 0.14]) B.cyl(0.11, 0.11, 0.006, x, 0.925, z, 0x555d68); } },
+      { id: 'hood', cat: 'Kitchen & Bath', name: 'Chimney hood', w: 0.9, d: 0.5, h: 2.6, price: 260, build: (B) => {
+        B.box(0.9, 0.1, 0.5, 0, 1.6, 0, C.steel); B.box(0.34, 0.9, 0.3, 0, 1.7, -0.1, C.steel); } },
+      { id: 'uppers', cat: 'Kitchen & Bath', name: 'Oak wall cabinets', w: 2.4, d: 0.36, h: 2.2, price: 420, build: (B) => {
+        B.box(2.4, 0.65, 0.34, 0, 1.55, -0.01, OAK); for (const x of [-0.6, 0, 0.6]) B.box(0.008, 0.65, 0.004, x, 1.55, 0.162, C.black); } },
+      { id: 'tallunit', cat: 'Kitchen & Bath', name: 'Fridge and pantry wall', w: 1.45, d: 0.64, h: 2.2, price: 1300, build: (B) => {
+        for (const x of [-0.45, 0.45]) { B.box(0.55, 2.2, 0.62, x, 0, -0.01, C.white); B.box(0.54, 0.008, 0.004, x, 1.25, 0.302, C.black); B.box(0.015, 0.45, 0.025, x - 0.2 * Math.sign(x), 1.35, 0.315, C.steel); }
+        B.box(0.35, 2.2, 0.04, 0, 0, -0.3, OAK); for (let i = 0; i <= 8; i++) B.box(0.35, 0.025, 0.6, 0, i * 0.27, -0.01, OAK); } },
+    );
+
     const ITEM_MAP = Object.fromEntries(ITEM_DEFS.map(d => [d.id, d]));
 
     function buildItemGroup(type, o = {}) {
@@ -3383,8 +3499,10 @@
       const mats = new Map();
       const mat = (c, op = 1) => {
         const k = c + '|' + op;
+        const grain = c === OAK && !o.hidden ? getMatDef('oak').texture : null;
         if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({
-          color: o.hidden ? (op < 1 ? 0xe0f2fe : 0xf8fafc) : c, roughness: 0.7, metalness: 0.05,
+          map: grain,
+          color: o.hidden ? (op < 1 ? 0xe0f2fe : 0xf8fafc) : (grain ? 0xffffff : c), roughness: 0.7, metalness: 0.05,
           transparent: op < 1 || !!o.ghost, opacity: o.ghost ? Math.min(op, 0.55) : op, depthWrite: !o.ghost,
           emissive: o.selected ? 0x1d4ed8 : 0x000000, emissiveIntensity: o.selected ? 0.25 : 0 }));
         return mats.get(k);
