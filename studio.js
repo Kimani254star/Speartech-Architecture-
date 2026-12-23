@@ -5207,7 +5207,132 @@
       if (k) { e.preventDefault(); tlWalk(...k); }
     });
 
+    // ===== More Tools panel: extra drawing / camera / style tools and building generators =====
+    const MT = { pts: [], mode: '', prev: null, drag: null };
+    const mtSel = () => findObj(selectedId);
+    const mtBox = (name, x, y, z, w, h, d, rot, matId, grp) => ({ id: uid(), name, kind: 'box', x, y, z, w, h, d, rot, matId, grp, layerId: state.activeLayerId });
+    function mtSaveView() { MT.prev = [camera.position.clone(), controls.target.clone()]; }
+    // Replace the selected box with parts laid out in its own frame: u along its long side, y up from its base, v across
+    function mtGen(make) {
+      const o = mtSel();
+      if (!o || !['box', 'wall'].includes(o.kind)) return tlSay('Select a box or wall first (Select tool), then press the button.');
+      const long = o.w >= o.d, L = long ? o.w : o.d, T = long ? o.d : o.w, rot = (o.rot || 0) + (long ? 0 : Math.PI / 2);
+      const c = Math.cos(rot), s = Math.sin(rot), y0 = o.y - o.h / 2, grp = 'g' + uid(), out = [];
+      make({ L, T, H: o.h, add: (u, y, v, w, h, d, turn = 0) => out.push(mtBox('Part', o.x + u * c + v * s, y0 + y, o.z - u * s + v * c, w, h, d, rot + turn, o.matId, grp)) });
+      state.objects = state.objects.filter(x => x !== o && x.hostId !== o.id).concat(out);
+      selectedId = out[0].id; tlDone(); tlSay(`${out.length} parts created (grouped). Undo restores the original.`);
+    }
+    const mtCount = (len, step) => Math.max(2, Math.round(len / step));
+    const MT_GEN = {
+      'Stairs': () => mtGen(({ L, T, H, add }) => { const n = mtCount(H, 0.17), t = L / n; for (let i = 0; i < n; i++) add(-L / 2 + t * (i + 0.5), H * (i + 1) / n / 2, 0, t, H * (i + 1) / n, T); }),
+      'Spiral stair': () => mtGen(({ L, H, add }) => { const n = mtCount(H, 0.18), r = Math.max(1, L / 2); add(0, H / 2, 0, 0.2, H, 0.2); for (let i = 0; i < n; i++) { const a = i * Math.PI / 8; add(Math.cos(a) * r / 2, H * (i + 1) / n, -Math.sin(a) * r / 2, r, 0.06, 0.32, a); } }),
+      'Louvres': () => mtGen(({ L, T, H, add }) => { const n = mtCount(H, 0.2); for (let i = 0; i < n; i++) add(0, H * (i + 0.5) / n, 0, L, 0.05, T); }),
+      'Slats': () => mtGen(({ L, T, H, add }) => { const n = mtCount(L, 0.2); for (let i = 0; i < n; i++) add(-L / 2 + L * (i + 0.5) / n, H / 2, 0, 0.06, H, T); }),
+      'Grid screen': () => mtGen(({ L, T, H, add }) => { const nx = mtCount(L, 0.6), ny = mtCount(H, 0.6); for (let i = 0; i <= nx; i++) add(-L / 2 + L * i / nx, H / 2, 0, 0.05, H, T); for (let j = 0; j <= ny; j++) add(0, H * j / ny, 0, L, 0.05, T); }),
+      'Frame': () => mtGen(({ L, T, H, add }) => { const f = 0.08; add(0, f / 2, 0, L, f, T); add(0, H - f / 2, 0, L, f, T); add(-L / 2 + f / 2, H / 2, 0, f, H - 2 * f, T); add(L / 2 - f / 2, H / 2, 0, f, H - 2 * f, T); add(0, H / 2, 0, f, H - 2 * f, T); }),
+      'Wall panels': () => mtGen(({ L, T, H, add }) => { const n = mtCount(L, 1.2), w = L / n; for (let i = 0; i < n; i++) add(-L / 2 + w * (i + 0.5), H / 2, 0, w - 0.03, H, T); }),
+      'Joists': () => mtGen(({ L, T, H, add }) => { const n = mtCount(L, 0.45); for (let i = 0; i <= n; i++) add(-L / 2 + L * i / n, H / 2, 0, 0.05, H, T); }),
+    };
+    function mtLine(fn) {
+      const o = mtSel();
+      if (!o || o.kind !== 'line') return tlSay('Draw a line and select it first.');
+      fn(o, Math.hypot(o.b[0] - o.a[0], o.b[2] - o.a[2]), (t) => [0, 1, 2].map(i => o.a[i] + (o.b[i] - o.a[i]) * t)); tlDone();
+    }
+    const MT_PATH = {
+      'Columns on line': () => mtLine((o, len, at) => { const n = Math.max(1, Math.round(len / 3)), g = 'g' + uid(); for (let i = 0; i <= n; i++) { const p = at(i / n); state.objects.push(mtBox('Column', p[0], p[1] + 1.5, p[2], 0.3, 3, 0.3, 0, state.activeMatId, g)); } }),
+      'Railing on line': () => mtLine((o, len, at) => { const n = mtCount(len, 1), g = 'g' + uid(), rot = -Math.atan2(o.b[2] - o.a[2], o.b[0] - o.a[0]), m = at(0.5); for (let i = 0; i <= n; i++) { const p = at(i / n); state.objects.push(mtBox('Post', p[0], p[1] + 0.5, p[2], 0.06, 1, 0.06, rot, state.activeMatId, g)); } state.objects.push(mtBox('Handrail', m[0], m[1] + 1.03, m[2], len, 0.06, 0.09, rot, state.activeMatId, g)); }),
+      'Divide line in 5': () => mtLine((o, len, at) => { state.objects = state.objects.filter(x => x !== o); for (let i = 0; i < 5; i++) state.objects.push(tlLine(at(i / 5), at((i + 1) / 5))); selectedId = null; }),
+    };
+    const MT_DRAW = { 'Rotated rectangle': 'rrect', '3 point arc': 'arc3', 'Pie': 'pie', 'Protractor': 'protractor', 'Zoom window': 'zwin', 'Position camera': 'poscam', 'Look around': 'look' };
+    const MT_ACT = {
+      'Make component': () => { const ids = acTargets(); if (!ids.length) return tlSay('Select objects first (Shift-click for several).'); const g = 'g' + uid(); ids.forEach(i => { findObj(i).grp = g; }); tlDone(); tlSay('Component made: its parts now move together.'); },
+      'Explode': () => { const o = mtSel(); if (!o || !o.grp) return tlSay('Select a component first.'); const g = o.grp; state.objects.forEach(x => { if (x.grp === g) delete x.grp; }); AC.sel.clear(); tlDone(); tlSay('Component exploded.'); },
+      'Zoom extents': () => { mtSaveView(); zoomExtents(); },
+      'Previous view': () => { if (!MT.prev) return tlSay('No previous view yet.'); const [p, t] = MT.prev; mtSaveView(); camera.position.copy(p); controls.target.copy(t); controls.update(); },
+      'X-ray': () => { MT.mode = MT.mode === 'xray' ? '' : 'xray'; rebuildScene(); },
+      'Wireframe': () => { MT.mode = MT.mode === 'wire' ? '' : 'wire'; rebuildScene(); },
+      'Monochrome': () => { MT.mode = MT.mode === 'mono' ? '' : 'mono'; rebuildScene(); },
+    };
+    function mtStyle() {
+      if (!MT.mode) return;
+      modelGroup.traverse(n => {
+        const m = n.isMesh && n.material;
+        if (!m || Array.isArray(m) || m.userData.mt === MT.mode) return;
+        m.userData.mt = MT.mode;
+        if (MT.mode === 'xray') Object.assign(m, { transparent: true, opacity: 0.3, depthWrite: false });
+        else if (MT.mode === 'wire') m.visible = false;
+        else { m.color.set(0xe5e7eb); m.emissive.set(0x222222); m.map = null; }
+        m.needsUpdate = true;
+      });
+    }
+    function mtPanel() {
+      const first = document.querySelector('.tool-big[data-tool="select"]'); if (!first) return;
+      const btn = document.createElement('button');
+      btn.id = 'mt-open'; btn.className = 'tool-big'; btn.title = 'More Tools'; btn.textContent = '＋';
+      first.parentElement.appendChild(btn);
+      const p = document.createElement('div');
+      p.id = 'mt-panel';
+      p.style.cssText = 'position:absolute;left:8px;top:28px;z-index:40;width:250px;max-height:85%;overflow:auto;display:none;background:#fff;color:#0f172a;border:1px solid #94a3b8;border-radius:6px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
+      const section = (title, map, run) => {
+        const h = document.createElement('div'); h.textContent = title; h.style.cssText = 'font-weight:700;margin:4px 0'; p.appendChild(h);
+        const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:3px'; p.appendChild(g);
+        for (const name of Object.keys(map)) {
+          const b = document.createElement('button'); b.textContent = name; b.dataset.mt = name;
+          b.style.cssText = 'border:1px solid #cbd5e1;border-radius:4px;padding:4px;font-size:11px';
+          b.onclick = () => run(name); g.appendChild(b);
+        }
+      };
+      section('Draw and camera', MT_DRAW, (n) => { MT.pts = []; setTool(MT_DRAW[n]); tlSay({ rrect: 'Click two corners of one edge, then the width.', arc3: 'Click start, a point on the curve, then end.', pie: 'Click centre, start, then end.', protractor: 'Click the corner, then a point on each arm.', zwin: 'Drag a window to zoom into.', poscam: 'Click where to stand.', look: 'Drag to look around.' }[MT_DRAW[n]]); });
+      section('Components, views, styles', MT_ACT, (n) => MT_ACT[n]());
+      section('Build from selected box or wall', MT_GEN, (n) => MT_GEN[n]());
+      section('Build from selected line', MT_PATH, (n) => MT_PATH[n]());
+      p.addEventListener('pointerdown', e => e.stopPropagation()); p.addEventListener('wheel', e => e.stopPropagation());
+      wrap.appendChild(p);
+      btn.onclick = () => { p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
+    }
+    window.addEventListener('pointerdown', (e) => {
+      const t = currentTool;
+      if (e.button !== 0 || e.target !== renderer.domElement || !Object.values(MT_DRAW).includes(t)) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (t === 'zwin' || t === 'look') { mtSaveView(); MT.drag = { x: e.clientX, y: e.clientY }; return; }
+      const hit = tlHit(e), q = hit ? hit.point : tlPoint(e, acLevelY()); if (!q) return;
+      if (t === 'poscam') { mtSaveView(); const d = controls.target.clone().sub(camera.position).setY(0).normalize(); camera.position.set(q.x, q.y + 1.7, q.z); controls.target.copy(camera.position).addScaledVector(d, 6); controls.update(); return; }
+      MT.pts.push([q.x, q.y + 0.03, q.z]);
+      if (MT.pts.length < 3) { tlPreview(MT.pts.length > 1 ? MT.pts : null); return; }
+      const [a, b, c] = MT.pts; MT.pts = []; tlPreview(null);
+      const ang = (o, p) => Math.atan2(p[2] - o[2], p[0] - o[0]);
+      if (t === 'arc3') state.objects.push(...tlChain(tlArc(a, c, b)));
+      else if (t === 'pie') {
+        const r = Math.hypot(b[0] - a[0], b[2] - a[2]), a0 = ang(a, b), sw = ((ang(a, c) - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        state.objects.push(...tlChain([a, ...Array.from({ length: 21 }, (_, i) => [a[0] + r * Math.cos(a0 + sw * i / 20), a[1], a[2] + r * Math.sin(a0 + sw * i / 20)])], true));
+      } else if (t === 'protractor') {
+        let d = Math.abs(ang(a, c) - ang(a, b)) * 180 / Math.PI; if (d > 180) d = 360 - d;
+        tlVal(`${d.toFixed(1)}°`); return tlSay(`Angle: ${d.toFixed(1)}°`);
+      } else {
+        const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, w = (c[0] - a[0]) * nx + (c[2] - a[2]) * nz;
+        const o = mtBox('Rectangle', (a[0] + b[0]) / 2 + nx * w / 2, a[1], (a[2] + b[2]) / 2 + nz * w / 2, L, 0.05, Math.max(0.05, Math.abs(w)), -Math.atan2(dz, dx), state.activeMatId);
+        state.objects.push(o); selectedId = o.id;
+      }
+      tlDone();
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!MT.drag || currentTool !== 'look') return;
+      const d = controls.target.clone().sub(camera.position), s = new THREE.Spherical().setFromVector3(d);
+      s.theta += (e.clientX - MT.drag.x) * 0.004; s.phi = Math.min(3, Math.max(0.15, s.phi + (e.clientY - MT.drag.y) * 0.004));
+      controls.target.copy(camera.position).add(d.setFromSpherical(s)); MT.drag = { x: e.clientX, y: e.clientY }; controls.update();
+    });
+    window.addEventListener('pointerup', (e) => {
+      const D = MT.drag; MT.drag = null;
+      if (!D || currentTool !== 'zwin' || camera.isOrthographicCamera) return;
+      const size = Math.max(Math.abs(e.clientX - D.x) / wrap.clientWidth, Math.abs(e.clientY - D.y) / wrap.clientHeight);
+      if (size < 0.03) return;
+      const mid = { clientX: (D.x + e.clientX) / 2, clientY: (D.y + e.clientY) / 2 };
+      const h = tlHit(mid), t = h ? h.point : tlPoint(mid, 0); if (!t) return;
+      camera.position.sub(controls.target).multiplyScalar(size).add(t); controls.target.copy(t); controls.update();
+    });
+
     matsInit();
+    mtPanel();
     renderMaterials();
     renderLayers();
     cadInit();
@@ -5222,6 +5347,7 @@
       if (studioHidden()) return;
       if (typeof cadTween === 'function') cadTween();
       controls.update();
+      mtStyle();
       renderer.render(scene, camera);
       if (typeof cadFrame === 'function') cadFrame();
     }
