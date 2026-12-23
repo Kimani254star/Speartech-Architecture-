@@ -1531,7 +1531,7 @@
             new THREE.Vector3(...obj.a),
             new THREE.Vector3(...obj.b),
           ]);
-          const mat = new THREE.LineBasicMaterial({ color: isSel(obj.id) ? 0x38bdf8 : (isReal() ? 0x0f172a : acLineColor(obj)) });
+          const mat = new THREE.LineBasicMaterial({ color: isSel(obj.id) ? 0x38bdf8 : (obj.color || (isReal() ? 0x0f172a : acLineColor(obj))) });
           const line = new THREE.Line(geom, mat);
           line.userData.id = obj.id;
           modelGroup.add(line);
@@ -1547,7 +1547,7 @@
           continue;
         }
 
-        if (['stairs', 'lathe', 'loft', 'sweep', 'dim', 'mleader'].includes(obj.kind)) {
+        if (['stairs', 'lathe', 'loft', 'sweep', 'dim', 'mleader', 'prism'].includes(obj.kind)) {
           const xg = acBuild(obj, { sel: isSel(obj.id), faceColor, useTex, edgeCol });
           xg.traverse(n => { n.userData.id = obj.id; });
           modelGroup.add(xg);
@@ -1762,7 +1762,16 @@
     }
 
     function setTool(t) {
+      tlReset();
+      // Axes is an on/off switch, not a drawing tool
+      if (t === 'axes') {
+        state.showAxes = !state.showAxes;
+        const c = document.getElementById('chk-axes'); if (c) c.checked = state.showAxes;
+        rebuildScene(); setTool('select'); tlSay(state.showAxes ? 'Axes shown.' : 'Axes hidden.'); return;
+      }
+      if (t === 'section' && TL.section) { tlSectionOff(); setTool('select'); tlSay('Section cut removed.'); return; }
       currentTool = t;
+      if (acReady && !acToolHook.busy) acCancel();   // drop any half-finished command (e.g. Dimension)
       placeStart = null;
       lastDir = null;
       clearGhost();
@@ -1794,6 +1803,7 @@
         prompts[t] || `Active tool: ${t.toUpperCase()} — Type a value in Distance and press Enter.`;
       if (typeof cadToolChanged === 'function') cadToolChanged(t);
       if (typeof acToolHook === 'function') acToolHook(t);
+      if (TL_HELP[t]) tlSay(TL_HELP[t]);
     }
 
     function updatePointer(e) {
@@ -1871,17 +1881,6 @@
         }
         return;
       }
-      if (currentTool === 'push' && hitId) {
-        const obj = state.objects.find(x => x.id === hitId);
-        if (isBoxLike(obj)) {
-          selectedId = hitId;
-          dragMode = 'push';
-          dragStart = e.clientY;
-          dragBase = { h: obj.h, y: obj.y };
-          rebuildScene();
-        }
-        return;
-      }
       if (currentTool === 'move' && hitId) {
         const obj = state.objects.find(x => x.id === hitId);
         const pt = new THREE.Vector3();
@@ -1937,14 +1936,7 @@
       const obj = state.objects.find(x => x.id === selectedId);
       if (!obj) return;
 
-      if (dragMode === 'push') {
-        const delta = (dragStart - e.clientY) * 0.04;
-        const nextH = Math.max(0.25, snap(dragBase.h + delta));
-        obj.y = dragBase.y + (nextH - dragBase.h) / 2;
-        obj.h = nextH;
-        document.getElementById('vcb-input').value = `${Math.round(nextH * 1000)}mm`;
-        rebuildScene();
-      } else if (dragMode === 'move') {
+      if (dragMode === 'move') {
         updatePointer(e);
         const pt = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(groundPlane, pt)) {
@@ -1987,6 +1979,7 @@
     document.getElementById('vcb-form').onsubmit = (e) => {
       e.preventDefault();
       const raw = document.getElementById('vcb-input').value;
+      if (currentTool === 'offset' && tlTyped(raw)) return;
       // While rubber-banding a wall, a typed value is its length.
       if (currentTool === 'wall' && placeStart && lastDir) {
         const v = parseDim(raw.split(/[,;x×]/)[0]);
@@ -4620,7 +4613,7 @@
     }
     function acToolHook(t) {
       if (!acReady || acToolHook.busy) return;
-      const map = { rotate: 'ROTATE', scale: 'SCALE', offset: 'OFFSET', dimension: 'DIM' };
+      const map = { dimension: 'DIM' };
       if (map[t]) { acToolHook.busy = true; setTool('select'); acToolHook.busy = false; acCommand(map[t], ''); }
     }
 
@@ -4638,7 +4631,13 @@
         emissive: H.sel ? 0x1d4ed8 : 0, emissiveIntensity: H.sel ? 0.18 : 0 }); if (mdef.opacity < 1) { m.transparent = true; m.opacity = mdef.opacity; } return m; };
       const edge = (mesh) => { if (state.showEdges) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), new THREE.LineBasicMaterial({ color: H.edgeCol(o.id) }))); return mesh; };
       const add = (geom, x, y, z, ry) => { const m = new THREE.Mesh(geom, mat()); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = m.receiveShadow = true; edge(m); g.add(m); return m; };
-      if (o.kind === 'stairs') {
+      if (o.kind === 'prism') {
+        const r = o.w / 2, sh = new THREE.Shape();
+        for (let i = 0; i <= o.sides; i++) { const a = i / o.sides * Math.PI * 2; sh[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a)); }
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: o.h, bevelEnabled: false });
+        geo.rotateX(-Math.PI / 2); geo.translate(0, -o.h / 2, 0);
+        add(geo, o.x, o.y, o.z, o.rot);
+      } else if (o.kind === 'stairs') {
         const dx = o.b[0] - o.a[0], dz = o.b[2] - o.a[2], run = Math.hypot(dx, dz) || 1, n = o.n || 16, rh = o.rise / n, tr = run / n;
         const grp = new THREE.Group(); grp.position.set(o.a[0], o.a[1], o.a[2]); grp.rotation.y = Math.atan2(dx, dz);
         for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(o.w, (i + 1) * rh, tr), mat()); m.position.set(0, (i + 1) * rh / 2, (i + 0.5) * tr); m.castShadow = m.receiveShadow = true; edge(m); grp.add(m); }
@@ -4879,6 +4878,334 @@
       let cx = 40; cols.forEach((f, i) => { const cw = tw * f; ctx.strokeRect(cx, ty, cw, 130); ctx.fillStyle = '#555'; ctx.font = '600 15px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(heads[i], cx + 12, ty + 12); ctx.fillStyle = '#111'; ctx.font = i === 0 ? '700 34px Arial' : '700 24px Arial'; ctx.fillText(vals[i], cx + 12, ty + 52, cw - 24); cx += cw; });
       return { canvas: sheet, png: sheet.toDataURL('image/png'), jpeg: sheet.toDataURL('image/jpeg', 0.92) };
     }
+
+    // =====================================================================
+    //  Toolbar tools: push/pull on any face, move, rotate, scale, offset,
+    //  freehand, arc, circle, polygon, follow me, tape, section, zoom, walk
+    // =====================================================================
+    const TL = { drag: null, pts: [], preview: null, section: null };
+    const TL_TOOLS = ['push', 'move', 'rotate', 'scale', 'offset', 'freehand', 'arc', 'circle', 'polygon', 'followme', 'tape', 'section', 'zoom', 'walk'];
+    const TL_HELP = {
+      push: 'Push/Pull: press on any face (top, bottom or side) and drag. Drag out to pull, back in to push.',
+      move: 'Move: drag an object along the ground. Hold Shift to move it up or down.',
+      rotate: 'Rotate: press on an object and drag left or right (5° steps).',
+      scale: 'Scale: press on an object and drag up to enlarge, down to shrink.',
+      offset: 'Offset: click a face or line, move the mouse, click again (or press and drag).',
+      freehand: 'Freehand: press and drag to sketch.',
+      arc: 'Arc: click the start, then the end, then a point the curve passes through.',
+      circle: 'Circle: press at the centre and drag out the radius.',
+      polygon: 'Polygon (6 sides): press at the centre and drag out the radius.',
+      followme: 'Follow Me: click a drawn line, arc or sketch to run a profile along it.',
+      tape: 'Tape Measure: click two points to read the distance.',
+      section: 'Section: drag up or down to move the cut. Click the Section button again to remove it.',
+      zoom: 'Zoom: drag up to zoom in, down to zoom out.',
+      walk: 'Walk: drag up/down to walk forward/back, left/right to turn. Arrow keys also work.',
+    };
+    const tlRound = (v, s = 0.05) => Math.round(v / s) * s;
+    const tlVal = (t) => { document.getElementById('vcb-input').value = t; };
+    function tlSay(t) { document.getElementById('status-prompt').textContent = t; }
+    function tlScreen(v) {
+      const r = renderer.domElement.getBoundingClientRect(), p = v.clone().project(camera);
+      return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top };
+    }
+    function tlHit(e) {
+      updatePointer(e); raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(modelGroup.children, true).filter(h => !TL.section || h.point.y <= TL.section.constant);
+      const h = hits.find(x => x.object.isMesh || x.object.isLine && !x.object.isLineSegments);
+      if (!h) return null;
+      const obj = findObj(ownerId(h.object));
+      if (!obj) return null;
+      const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null;
+      return { obj, point: h.point.clone(), n };
+    }
+    function tlPoint(e, y) {
+      updatePointer(e);
+      const pt = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), pt) ? pt : null;
+    }
+    // every object that travels together: its group, plus windows / doors hosted on it
+    function tlFamily(o) {
+      const set = o.grp ? state.objects.filter(x => x.grp === o.grp) : [o];
+      return set.concat(state.objects.filter(c => c.hostId && set.some(s => s.id === c.hostId) && !set.includes(c)));
+    }
+    function tlMap(o, fn) {   // apply fn([x,y,z]) -> [x,y,z] to whatever positions an object has
+      if (o.x != null) [o.x, o.y, o.z] = fn([o.x, o.y, o.z]);
+      for (const k of ['a', 'b', 'tip', 'at']) if (Array.isArray(o[k])) o[k] = fn(o[k]);
+      if (o.segs) o.segs = o.segs.map(s => s.map(fn));
+    }
+    function tlLine(a, b, grp) { return { id: uid(), name: 'Line', kind: 'line', a, b, grp, layerId: state.activeLayerId }; }
+    function tlChain(points, closed) {
+      const grp = 'g' + uid(), out = [];
+      for (let i = 0; i < points.length - 1; i++) out.push(tlLine(points[i], points[i + 1], grp));
+      if (closed) out.push(tlLine(points[points.length - 1], points[0], grp));
+      return out;
+    }
+    function tlPreview(points) {
+      if (TL.preview) { scene.remove(TL.preview); TL.preview.geometry.dispose(); TL.preview = null; }
+      if (!points || points.length < 2) return;
+      TL.preview = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: 0x2563eb, depthTest: false }));
+      TL.preview.renderOrder = 20; scene.add(TL.preview);
+    }
+    function tlDone() { pushHistory(); rebuildScene(); }
+    function tlReset() { TL.drag = null; TL.pts = []; tlPreview(null); }
+    function tlSectionOff() { TL.section = null; renderer.clippingPlanes = []; }
+    function tlArc(a, b, c) {   // circle through start a, end b and a third point c (plan view)
+      const d = 2 * (a[0] * (b[2] - c[2]) + b[0] * (c[2] - a[2]) + c[0] * (a[2] - b[2]));
+      if (Math.abs(d) < 1e-6) return [a, b];
+      const sq = (p) => p[0] * p[0] + p[2] * p[2];
+      const ux = (sq(a) * (b[2] - c[2]) + sq(b) * (c[2] - a[2]) + sq(c) * (a[2] - b[2])) / d;
+      const uz = (sq(a) * (c[0] - b[0]) + sq(b) * (a[0] - c[0]) + sq(c) * (b[0] - a[0])) / d;
+      const r = Math.hypot(a[0] - ux, a[2] - uz), ang = (p) => Math.atan2(p[2] - uz, p[0] - ux);
+      const a0 = ang(a), turn = (x) => ((x - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      let sweep = turn(ang(b)); if (turn(ang(c)) > sweep) sweep -= Math.PI * 2;
+      return Array.from({ length: 25 }, (_, i) => { const t = a0 + sweep * i / 24; return [ux + r * Math.cos(t), a[1], uz + r * Math.sin(t)]; });
+    }
+
+    function tlDown(e) {
+      if (TL.drag && TL.drag.sticky) { tlMove(e); TL.lastMade = TL.drag.result; tlOffsetCommit(TL.drag.result); return; }
+      const t = currentTool, hit = tlHit(e), D = { t, sx: e.clientX, sy: e.clientY, changed: false };
+      const ground = () => { const p = hit ? hit.point : tlPoint(e, acLevelY()); return p ? [p.x, p.y + 0.03, p.z] : null; };
+
+      if (t === 'zoom' || t === 'walk') { D.x = e.clientX; D.y = e.clientY; TL.drag = D; return; }
+      if (t === 'section') {
+        if (!TL.section) { TL.section = new THREE.Plane(new THREE.Vector3(0, -1, 0), hit ? Math.max(0.2, hit.point.y) : 4); renderer.clippingPlanes = [TL.section]; }
+        D.base = TL.section.constant; TL.drag = D; return;
+      }
+      if (t === 'tape' || t === 'arc') {
+        const p = ground(); if (!p) return;
+        TL.pts.push(p);
+        if (t === 'tape' && TL.pts.length === 2) {
+          const d = new THREE.Vector3(...TL.pts[0]).distanceTo(new THREE.Vector3(...TL.pts[1]));
+          tlPreview(TL.pts); tlVal(`${Math.round(d * 1000)}mm`); tlSay(`Distance: ${d.toFixed(3)} m`); TL.pts = [];
+        } else if (t === 'arc' && TL.pts.length === 3) {
+          state.objects.push(...tlChain(tlArc(...TL.pts))); TL.pts = []; tlPreview(null); tlDone();
+        } else { tlPreview(null); tlSay(t === 'tape' ? 'Click the second point.' : (TL.pts.length === 1 ? 'Click the end of the arc.' : 'Click a point on the curve.')); }
+        return;
+      }
+      if (t === 'freehand') {
+        const p = ground(); if (!p) return;
+        D.level = p[1]; D.path = [p]; TL.drag = D; return;
+      }
+      if (t === 'circle' || t === 'polygon') {
+        const p = ground(); if (!p) return;
+        D.level = p[1] - 0.03;
+        D.obj = { id: uid(), name: t === 'circle' ? 'Cylinder' : 'Polygon', kind: 'prism', sides: t === 'circle' ? 40 : 6, x: p[0], y: D.level + 0.25, z: p[2], w: 0.5, h: 0.5, d: 0.5, matId: state.activeMatId, layerId: state.activeLayerId };
+        state.objects.push(D.obj); selectedId = D.obj.id; TL.drag = D; rebuildScene(); return;
+      }
+
+      if (!hit) { selectedId = null; rebuildScene(); tlSay(TL_HELP[t]); return; }
+      const o = hit.obj;
+      if (state.layers.some(l => l.id === o.layerId && l.locked)) { tlSay('That layer is locked.'); return; }
+      D.obj = o; selectedId = o.id;
+
+      if (t === 'followme') {
+        if (o.kind !== 'line') { tlSay('Follow Me needs a path: draw a Line, Arc or Freehand sketch first, then click it.'); return; }
+        const lines = tlFamily(o).filter(x => x.kind === 'line');
+        state.objects = state.objects.filter(x => !lines.includes(x));
+        const s = { id: uid(), name: 'Swept solid', kind: 'sweep', segs: lines.map(l => [l.a, l.b]), pw: 0.2, ph: 0.3, matId: state.activeMatId, layerId: state.activeLayerId };
+        state.objects.push(s); selectedId = s.id; tlDone(); tlSay('Profile 200 × 300 mm swept along the path.'); return;
+      }
+      if (t === 'push') {
+        if (!['box', 'wall', 'prism'].includes(o.kind) || !hit.n) { tlSay('Push/Pull works on the faces of boxes, walls, circles and polygons.'); rebuildScene(); return; }
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.rot || 0, 0));
+        const l = hit.n.clone().applyQuaternion(q.clone().invert());
+        let axis = ['x', 'y', 'z'].reduce((m, k) => Math.abs(l[k]) > Math.abs(l[m]) ? k : m, 'x');
+        if (o.kind === 'prism' && axis !== 'y') { D.key = 'r'; D.dir = new THREE.Vector3(l.x, 0, l.z).normalize().applyQuaternion(q); D.base = o.w; }
+        else {
+          D.key = { x: 'w', y: 'h', z: 'd' }[axis];
+          D.dir = new THREE.Vector3(); D.dir[axis] = Math.sign(l[axis]) || 1; D.dir.applyQuaternion(q);
+          D.base = o[D.key];
+        }
+        D.pos = new THREE.Vector3(o.x, o.y, o.z);
+        const a = tlScreen(hit.point), b = tlScreen(hit.point.clone().add(D.dir));
+        D.sdir = { x: b.x - a.x, y: b.y - a.y };
+        const cam = camera.position.distanceTo(hit.point);
+        D.mpp = camera.isOrthographicCamera ? (camera.top - camera.bottom) / camera.zoom / wrap.clientHeight
+          : 2 * cam * Math.tan(camera.fov * Math.PI / 360) / wrap.clientHeight;
+      } else {
+        D.fam = tlFamily(o);
+        D.orig = JSON.stringify(D.fam);
+        D.center = o.x != null ? new THREE.Vector3(o.x, o.y, o.z)
+          : new THREE.Box3().setFromPoints(D.fam.flatMap(f => (f.segs ? f.segs.flat() : [f.a, f.b]).filter(Boolean).map(p => new THREE.Vector3(...p)))).getCenter(new THREE.Vector3());
+        D.level = hit.point.y;
+        D.start = hit.point;
+        if (t === 'offset') {
+          D.face = tlFace(o, hit);
+          if (!D.face) { tlSay('Offset works on flat faces of boxes and walls, the top of circles and polygons, and lines.'); return; }
+          TL.face = D.face; TL.lastMade = null; tlSay('Move inside the face to inset, or outside to expand. Click or release to finish, or type a distance.');
+        }
+      }
+      TL.drag = D; rebuildScene();
+    }
+
+    // Offset outline on the clicked face. d > 0 grows outward, d < 0 insets.
+    function tlFace(o, hit) {
+      if (o.kind === 'line') return { o, line: true, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -o.a[1]) };
+      if (!['box', 'wall', 'prism'].includes(o.kind) || !hit.n) return null;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.rot || 0, 0));
+      const l = hit.n.clone().applyQuaternion(q.clone().invert());
+      const k = ['x', 'y', 'z'].reduce((m, a) => Math.abs(l[a]) > Math.abs(l[m]) ? a : m, 'x');
+      if (o.kind === 'prism' && k !== 'y') return null;
+      const [U, V] = ['x', 'y', 'z'].filter(a => a !== k), size = { x: o.w, y: o.h, z: o.d };
+      const sign = Math.sign(l[k]) || 1, C = new THREE.Vector3(o.x, o.y, o.z), n = new THREE.Vector3();
+      n[k] = sign; n.applyQuaternion(q);
+      return { o, q, k, U, V, sign, C, a: size[U] / 2, b: size[V] / 2, depth: size[k] / 2,
+        plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, C.clone().addScaledVector(n, size[k] / 2)) };
+    }
+    function tlFaceDist(F, p) {
+      if (F.line) {
+        const o = F.o, L = Math.hypot(o.b[0] - o.a[0], o.b[2] - o.a[2]) || 1;
+        return (-(o.b[2] - o.a[2]) * (p.x - o.a[0]) + (o.b[0] - o.a[0]) * (p.z - o.a[2])) / L;
+      }
+      const l = p.clone().sub(F.C).applyQuaternion(F.q.clone().invert());
+      return F.o.kind === 'prism' ? Math.hypot(l.x, l.z) - F.a : Math.max(Math.abs(l[F.U]) - F.a, Math.abs(l[F.V]) - F.b);
+    }
+    function tlOffsetShapes(F, raw) {
+      let d = tlRound(raw, 0.01);
+      const paint = (list) => list.map(x => Object.assign(x, { color: '#1d4ed8' }));
+      if (F.line) {
+        const o = F.o, L = Math.hypot(o.b[0] - o.a[0], o.b[2] - o.a[2]) || 1, nx = -(o.b[2] - o.a[2]) / L, nz = (o.b[0] - o.a[0]) / L;
+        const move = (v) => [v[0] + nx * d, v[1], v[2] + nz * d];
+        return { d, objs: Math.abs(d) > 0.005 ? paint([tlLine(move(o.a), move(o.b), 'g' + uid())]) : [] };
+      }
+      d = Math.max(d, -Math.min(F.a, F.b) + 0.01);
+      const world = (u, v) => {
+        const l = new THREE.Vector3(); l[F.U] = u; l[F.V] = v; l[F.k] = F.sign * (F.depth + 0.015);
+        return l.applyQuaternion(F.q).add(F.C).toArray();
+      };
+      const a = F.a + d, b = F.b + d;
+      const pts = F.o.kind === 'prism'
+        ? Array.from({ length: F.o.sides }, (_, i) => world(a * Math.cos(i / F.o.sides * Math.PI * 2), -a * Math.sin(i / F.o.sides * Math.PI * 2)))
+        : [world(-a, -b), world(a, -b), world(a, b), world(-a, b)];
+      return { d, objs: Math.abs(d) > 0.005 ? paint(tlChain(pts, true)) : [] };
+    }
+    function tlOffsetCursor(F, e) {
+      updatePointer(e); raycaster.setFromCamera(pointer, camera);   // no object snapping here
+      const p = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(F.plane, p) ? p : null;
+    }
+    function tlOffsetCommit(objs) {
+      TL.drag = null; tlPreview(null);
+      if (objs && objs.length) { state.objects.push(...objs); tlDone(); tlSay('Offset created. Click another face, or type a distance and press Enter to redo it.'); }
+    }
+    function tlTyped(raw) {   // a typed distance insets the last face picked (negative = outward)
+      const v = parseDim(raw);
+      if (!TL.face || !v) return false;
+      const made = TL.lastMade, fresh = !TL.drag && made && made.every(x => state.objects.includes(x));
+      if (fresh) state.objects = state.objects.filter(x => !made.includes(x));
+      const r = tlOffsetShapes(TL.face, TL.face.line ? v : -v);
+      TL.lastMade = r.objs; tlOffsetCommit(r.objs);
+      return true;
+    }
+
+    function tlWalk(forward, turn) {
+      if (viewMode !== '3d') return;
+      const dir = controls.target.clone().sub(camera.position); dir.y = 0; dir.normalize();
+      dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+      camera.position.addScaledVector(dir, forward); camera.position.y = 1.7;
+      controls.target.copy(camera.position).addScaledVector(dir, 6);
+      controls.update();
+    }
+
+    function tlMove(e) {
+      const D = TL.drag; if (!D) return;
+      const dx = e.clientX - D.sx, dy = e.clientY - D.sy, o = D.obj;
+      if (D.t === 'zoom') {
+        const k = Math.exp((e.clientY - D.y) * 0.008); D.y = e.clientY;
+        if (camera.isOrthographicCamera) { camera.zoom /= k; camera.updateProjectionMatrix(); }
+        else camera.position.sub(controls.target).multiplyScalar(k).add(controls.target);
+        controls.update(); return;
+      }
+      if (D.t === 'walk') { tlWalk((D.y - e.clientY) * 0.05, (D.x - e.clientX) * 0.004); D.x = e.clientX; D.y = e.clientY; return; }
+      if (D.t === 'section') { TL.section.constant = Math.max(0.1, D.base - dy * 0.04); tlVal(`${Math.round(TL.section.constant * 1000)}mm`); return; }
+      if (D.t === 'freehand') {
+        const p = tlPoint(e, D.level); if (!p) return;
+        const q = [p.x, D.level, p.z], last = D.path[D.path.length - 1];
+        if (Math.hypot(q[0] - last[0], q[2] - last[2]) > 0.15) { D.path.push(q); tlPreview(D.path); }
+        return;
+      }
+      if (Math.hypot(dx, dy) < 3 && !D.changed) return;
+      D.changed = true;
+      if (D.t === 'circle' || D.t === 'polygon') {
+        const p = tlPoint(e, D.level); if (!p) return;
+        const r = Math.max(0.1, tlRound(Math.hypot(p.x - o.x, p.z - o.z)));
+        o.w = o.d = r * 2; tlVal(`R ${Math.round(r * 1000)}mm`); rebuildScene(); return;
+      }
+      if (D.t === 'push') {
+        const len2 = D.sdir.x ** 2 + D.sdir.y ** 2;
+        // faces pointing straight at the camera have no screen direction, so drag up / down instead
+        const move = Math.sqrt(len2) * D.mpp > 0.25 ? (dx * D.sdir.x + dy * D.sdir.y) / len2 : -dy * D.mpp;
+        const size = Math.max(Math.min(0.05, D.base), tlRound(D.base + move * (D.key === 'r' ? 2 : 1)));
+        if (D.key === 'r') o.w = o.d = size;
+        else {
+          o[D.key] = size;
+          const c = D.pos.clone().addScaledVector(D.dir, (size - D.base) / 2);
+          o.x = c.x; o.y = c.y; o.z = c.z;
+        }
+        tlVal(`${Math.round(size * 1000)}mm`); rebuildScene(); return;
+      }
+      if (D.t === 'offset') {
+        const p = tlOffsetCursor(D.face, e); if (!p) return;
+        const r = tlOffsetShapes(D.face, tlFaceDist(D.face, p)); D.result = r.objs;
+        tlPreview(r.objs.length ? r.objs.flatMap(x => [x.a, x.b]) : null);
+        tlVal(`${Math.round(Math.abs(r.d) * 1000)}mm`); return;
+      }
+      // move / rotate / scale always work from the state at the start of the drag
+      const orig = JSON.parse(D.orig);
+      orig.forEach((s, i) => Object.assign(D.fam[i], s));
+      const C = D.center;
+      if (D.t === 'move') {
+        let mx = 0, my = 0, mz = 0;
+        if (e.shiftKey) my = tlRound(-dy * 0.03);
+        else { const p = tlPoint(e, D.level); if (!p) return; mx = tlRound(p.x - D.start.x); mz = tlRound(p.z - D.start.z); }
+        D.fam.forEach(f => tlMap(f, v => [v[0] + mx, v[1] + my, v[2] + mz]));
+        tlVal(`${Math.round(Math.hypot(mx, my, mz) * 1000)}mm`);
+      } else if (D.t === 'rotate') {
+        const deg = Math.round(dx * 0.6 / 5) * 5, th = deg * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+        D.fam.forEach((f, i) => {
+          tlMap(f, v => [C.x + (v[0] - C.x) * c + (v[2] - C.z) * s, v[1], C.z - (v[0] - C.x) * s + (v[2] - C.z) * c]);
+          if (f.x != null) f.rot = (orig[i].rot || 0) + th;
+        });
+        tlVal(`${deg}°`);
+      } else {
+        const k = Math.max(0.1, Math.round(Math.exp(-dy * 0.006) * 20) / 20);
+        const base = D.obj.h ? D.obj.y - D.obj.h / 2 : C.y;
+        D.fam.forEach((f, i) => {
+          tlMap(f, v => [C.x + (v[0] - C.x) * k, base + (v[1] - base) * k, C.z + (v[2] - C.z) * k]);
+          for (const key of ['w', 'h', 'd', 'size', 'rise', 'pw', 'ph']) if (f[key] != null && f.kind !== 'item') f[key] *= k;
+          if (f.kind === 'item') f.s = (orig[i].s || 1) * k;
+        });
+        tlVal(`× ${k.toFixed(2)}`);
+      }
+      rebuildScene();
+    }
+
+    function tlUp() {
+      const D = TL.drag; if (!D) return;
+      if (D.t === 'offset') {
+        if (!D.changed) { D.sticky = true; return; }   // click, move, click
+        TL.lastMade = D.result; tlOffsetCommit(D.result); return;
+      }
+      TL.drag = null;
+      if (D.t === 'freehand') { tlPreview(null); if (D.path.length > 1) { state.objects.push(...tlChain(D.path)); tlDone(); } }
+      else if (D.t === 'circle' || D.t === 'polygon') tlDone();
+      else if (['push', 'move', 'rotate', 'scale'].includes(D.t) && D.changed) tlDone();
+    }
+
+    window.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target !== renderer.domElement || !TL_TOOLS.includes(currentTool) || AC.pick) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      tlDown(e);
+    }, true);
+    window.addEventListener('pointermove', tlMove);
+    window.addEventListener('pointerup', tlUp);
+    window.addEventListener('keydown', (e) => {
+      if (studioHidden() || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === 'Escape') tlReset();
+      if (currentTool !== 'walk') return;
+      const k = { ArrowUp: [0.5, 0], ArrowDown: [-0.5, 0], ArrowLeft: [0, 0.08], ArrowRight: [0, -0.08] }[e.key];
+      if (k) { e.preventDefault(); tlWalk(...k); }
+    });
 
     matsInit();
     renderMaterials();
