@@ -4654,7 +4654,8 @@
         const m = new THREE.Mesh(geo, mat()); m.material.side = THREE.DoubleSide; m.position.set(o.x, o.y, o.z); m.castShadow = m.receiveShadow = true; edge(m); g.add(m);
       } else if (o.kind === 'sweep') {
         o.segs.forEach(s => { const dx = s[1][0] - s[0][0], dz = s[1][2] - s[0][2], dy = s[1][1] - s[0][1], L = Math.hypot(dx, dz) || 0.01;
-          const m = add(new THREE.BoxGeometry(L + o.pw, o.ph, o.pw), (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 + o.ph / 2, (s[0][2] + s[1][2]) / 2, -Math.atan2(dz, dx)); void dy; void m; });
+          const geo = new THREE.BoxGeometry(Math.hypot(dx, dy, dz) + o.pw, o.ph, o.pw); geo.rotateZ(Math.atan2(dy, Math.hypot(dx, dz)));   // tilt sloping members
+          add(geo, (s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2 + o.ph / 2, (s[0][2] + s[1][2]) / 2, -Math.atan2(dz, dx)); });
       } else if (o.kind === 'dim') {
         const res = (r, p) => { const t = r && findObj(r.id); if (t) { const w = acWorld(t, r.lx, r.lz); return [w[0], p[1], w[1]]; } return p; };
         const A = res(o.refA, o.a), B = res(o.refB, o.b); o.a = A; o.b = B;
@@ -5265,6 +5266,48 @@
         m.needsUpdate = true;
       });
     }
+    // ----- second batch: sloping members, openings, more stairs, copies -----
+    const mtOpening = (ow, oh, sill, glass) => mtGen(({ L, T, H, add }) => {
+      const w = Math.min(ow, L * 0.8), h = Math.min(oh, H * 0.85), s = Math.min(sill, H - h), side = (L - w) / 2, top = H - s - h, f = 0.06;
+      for (const k of [-1, 1]) { add(k * (w + side) / 2, H / 2, 0, side, H, T); add(k * (w - f) / 2, s + h / 2, 0, f, h, T + 0.04); }
+      if (top > 0.01) add(0, H - top / 2, 0, w, top, T);
+      if (s > 0.01) add(0, s / 2, 0, w, s, T);
+      add(0, s + h - f / 2, 0, w - 2 * f, f, T + 0.04);
+      if (glass) { add(0, s + f / 2, 0, w - 2 * f, f, T + 0.04); add(0, s + h / 2, 0, f, h - 2 * f, 0.05); }
+    });
+    // sloping members run between two points given in the box's own frame; they sit on top of it
+    function mtFrame(make) {
+      const o = mtSel();
+      if (!o || !['box', 'wall'].includes(o.kind)) return tlSay('Select a box or wall first.');
+      const long = o.w >= o.d, L = long ? o.w : o.d, T = long ? o.d : o.w, rot = (o.rot || 0) + (long ? 0 : Math.PI / 2);
+      const c = Math.cos(rot), s = Math.sin(rot), y0 = o.y + o.h / 2, grp = 'g' + uid();
+      const at = (u, y, v) => [o.x + u * c + v * s, y0 + y, o.z - u * s + v * c];
+      make({ L, T, beam: (a, b, size = 0.08) => state.objects.push({ id: uid(), name: 'Member', kind: 'sweep', segs: [[at(...a), at(...b)]], pw: size, ph: size, grp, matId: state.activeMatId, layerId: state.activeLayerId }) });
+      tlDone(); tlSay('Roof members added on top (grouped).');
+    }
+    const mtStep = (add, u, v, h, w, d) => add(u, h / 2, v, w, h, d);
+    Object.assign(MT_GEN, {
+      'Window opening': () => mtOpening(1.2, 1.2, 0.9, true),
+      'Door opening': () => mtOpening(0.9, 2.1, 0, false),
+      'L-shaped stair': () => mtGen(({ L, H, add }) => { const n = mtCount(H, 0.17), h = H / n, half = Math.floor(n / 2), t = 0.27, run = half * t; for (let i = 0; i < half; i++) mtStep(add, i * t - run / 2, 0, h * (i + 1), t, 1); mtStep(add, run / 2 + 0.5, 0, h * (half + 1), 1, 1); for (let i = half + 1; i < n; i++) mtStep(add, run / 2 + 0.5, 0.5 + (i - half - 0.5) * t, h * (i + 1), 1, t); }),
+      'U-shaped stair': () => mtGen(({ H, add }) => { const n = mtCount(H, 0.17), h = H / n, half = Math.floor(n / 2), t = 0.27, run = half * t; for (let i = 0; i < half; i++) mtStep(add, i * t - run / 2, -0.55, h * (i + 1), t, 1); mtStep(add, run / 2 + 0.5, 0, h * (half + 1), 1, 2.1); for (let i = half + 1; i < n; i++) mtStep(add, run / 2 - (i - half - 0.5) * t, 0.55, h * (i + 1), t, 1); }),
+      'Ramp': () => mtFrame(({ L, T, beam }) => { const o = mtSel(); for (let i = 0; i < 10; i++) { const v = -T / 2 + T * (i + 0.5) / 10; beam([-L / 2, -o.h, v], [L / 2, 0, v], T / 10); } }),
+      'Rafters (gable)': () => mtFrame(({ L, T, beam }) => { const n = mtCount(L, 0.6), r = T * 0.3; for (let i = 0; i <= n; i++) { const u = -L / 2 + L * i / n; beam([u, 0, -T / 2], [u, r, 0]); beam([u, r, 0], [u, 0, T / 2]); } beam([-L / 2, r, 0], [L / 2, r, 0], 0.1); }),
+      'Roof trusses': () => mtFrame(({ L, T, beam }) => { const n = mtCount(L, 2), r = T * 0.25; for (let i = 0; i <= n; i++) { const u = -L / 2 + L * i / n, A = [u, 0, -T / 2], B = [u, 0, T / 2], C = [u, r, 0]; beam(A, B); beam(A, C); beam(C, B); beam(C, [u, 0, 0]); for (const k of [-1, 1]) beam([u, 0, 0], [u, r / 2, k * T / 4], 0.06); } }),
+      'Hip roof': () => mtFrame(({ L, T, beam }) => { const r = T * 0.3, e = Math.max(0, L / 2 - T / 2); beam([-e, r, 0], [e, r, 0], 0.1); for (const k of [-1, 1]) for (const j of [-1, 1]) beam([k * L / 2, 0, j * T / 2], [k * e, r, 0], 0.1); for (const j of [-1, 1]) { beam([-L / 2, 0, j * T / 2], [L / 2, 0, j * T / 2]); beam([j * L / 2, 0, -T / 2], [j * L / 2, 0, T / 2]); } }),
+      'Shelves': () => mtGen(({ L, T, H, add }) => { const n = mtCount(H, 0.4); for (let j = 0; j <= n; j++) add(0, H * j / n, 0, L, 0.03, T); for (const k of [-1, 1]) add(k * L / 2, H / 2, 0, 0.04, H, T); }),
+      'Brick courses': () => mtGen(({ L, T, H, add }) => { const ny = Math.min(20, mtCount(H, 0.15)), bh = H / ny, nx = Math.min(20, mtCount(L, 0.45)), bw = L / nx; for (let j = 0; j < ny; j++) for (let i = 0; i <= nx; i++) { const a = Math.max(-L / 2, -L / 2 + (i - (j % 2) / 2) * bw), b = Math.min(L / 2, -L / 2 + (i + 1 - (j % 2) / 2) * bw); if (b - a > 0.05) add((a + b) / 2, bh * (j + 0.5), 0, b - a - 0.01, bh - 0.01, T); } }),
+    });
+    function mtCopy(o, dx, dy, dz, grp) { const n = JSON.parse(JSON.stringify(o)); n.id = uid(); n.grp = grp; tlMap(n, v => [v[0] + dx, v[1] + dy, v[2] + dz]); state.objects.push(n); }
+    Object.assign(MT_PATH, {
+      'Wall from line': () => mtLine((o, len, at) => { const m = at(0.5); state.objects.push(mtBox('Wall', m[0], m[1] + 1.5, m[2], len, 3, 0.2, -Math.atan2(o.b[2] - o.a[2], o.b[0] - o.a[0]), state.activeMatId)); }),
+      'Beam from line': () => mtLine((o) => { state.objects.push({ id: uid(), name: 'Beam', kind: 'sweep', segs: [[o.a, o.b]], pw: 0.2, ph: 0.4, matId: state.activeMatId, layerId: state.activeLayerId }); }),
+    });
+    Object.assign(MT_ACT, {
+      'Array copy x5': () => { const o = mtSel(); if (!o || o.x == null) return tlSay('Select an object first.'); const gap = (o.w || 1) + 0.5, c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0); for (let i = 1; i <= 5; i++) mtCopy(o, c * gap * i, 0, -s * gap * i); tlDone(); },
+      'Copy along line': () => { const sel = acTargets().map(findObj), line = sel.find(x => x.kind === 'line'), o = sel.find(x => x.x != null); if (!line || !o) return tlSay('Shift-click one object and one line, then press this.'); const len = Math.hypot(line.b[0] - line.a[0], line.b[2] - line.a[2]), n = mtCount(len, (o.w || 1) + 0.5); for (let i = 0; i <= n; i++) mtCopy(o, line.a[0] + (line.b[0] - line.a[0]) * i / n - o.x, 0, line.a[2] + (line.b[2] - line.a[2]) * i / n - o.z); tlDone(); },
+    });
+
     function mtPanel() {
       const first = document.querySelector('.tool-big[data-tool="select"]'); if (!first) return;
       const btn = document.createElement('button');
@@ -5272,23 +5315,28 @@
       first.parentElement.appendChild(btn);
       const p = document.createElement('div');
       p.id = 'mt-panel';
-      p.style.cssText = 'position:absolute;left:8px;top:28px;z-index:40;width:250px;max-height:85%;overflow:auto;display:none;background:#fff;color:#0f172a;border:1px solid #94a3b8;border-radius:6px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
+      p.style.cssText = 'position:absolute;left:8px;top:28px;z-index:40;width:380px;max-height:95%;overflow:auto;display:block;background:#fff;color:#0f172a;border:1px solid #94a3b8;border-radius:6px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
       const section = (title, map, run) => {
         const h = document.createElement('div'); h.textContent = title; h.style.cssText = 'font-weight:700;margin:4px 0'; p.appendChild(h);
-        const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:3px'; p.appendChild(g);
+        const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px'; p.appendChild(g);
         for (const name of Object.keys(map)) {
           const b = document.createElement('button'); b.textContent = name; b.dataset.mt = name;
           b.style.cssText = 'border:1px solid #cbd5e1;border-radius:4px;padding:4px;font-size:11px';
           b.onclick = () => run(name); g.appendChild(b);
         }
       };
-      section('Draw and camera', MT_DRAW, (n) => { MT.pts = []; setTool(MT_DRAW[n]); tlSay({ rrect: 'Click two corners of one edge, then the width.', arc3: 'Click start, a point on the curve, then end.', pie: 'Click centre, start, then end.', protractor: 'Click the corner, then a point on each arm.', zwin: 'Drag a window to zoom into.', poscam: 'Click where to stand.', look: 'Drag to look around.' }[MT_DRAW[n]]); });
-      section('Components, views, styles', MT_ACT, (n) => MT_ACT[n]());
       section('Build from selected box or wall', MT_GEN, (n) => MT_GEN[n]());
       section('Build from selected line', MT_PATH, (n) => MT_PATH[n]());
+      section('Draw and camera', MT_DRAW, (n) => { MT.pts = []; setTool(MT_DRAW[n]); tlSay({ rrect: 'Click two corners of one edge, then the width.', arc3: 'Click start, a point on the curve, then end.', pie: 'Click centre, start, then end.', protractor: 'Click the corner, then a point on each arm.', zwin: 'Drag a window to zoom into.', poscam: 'Click where to stand.', look: 'Drag to look around.' }[MT_DRAW[n]]); });
+      section('Components, views, styles', MT_ACT, (n) => MT_ACT[n]());
       p.addEventListener('pointerdown', e => e.stopPropagation()); p.addEventListener('wheel', e => e.stopPropagation());
       wrap.appendChild(p);
-      btn.onclick = () => { p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
+      const toggle = () => { p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
+      btn.onclick = toggle;
+      const top = document.getElementById('rb-more'); if (top) top.onclick = toggle;
+      const close = document.createElement('button'); close.textContent = '✕ Close (reopen with MORE TOOLS)';
+      close.style.cssText = 'width:100%;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;padding:3px;margin-bottom:4px';
+      close.onclick = toggle; p.prepend(close);
     }
     window.addEventListener('pointerdown', (e) => {
       const t = currentTool;
