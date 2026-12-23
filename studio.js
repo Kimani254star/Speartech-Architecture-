@@ -301,6 +301,19 @@
     ].map(([id, name, cat, kind, hex, mortar, desc, rough, metal, opacity]) => ({ id, name, cat, kind, hex, mortar, desc, rough, metal, opacity, solid: kind === 'solid' }));
 
     const MAT_BASE = [
+      { id: 'lk_white', name: 'Lekki White Render', cat: 'stone', kind: 'solid', solid: true, hex: '#e9ebec', mortar: '#e9ebec', desc: 'Lekki White Render' },
+      { id: 'lk_grey', name: 'Lekki Grey Render', cat: 'stone', kind: 'solid', solid: true, hex: '#85888c', mortar: '#85888c', desc: 'Lekki Grey Render' },
+      { id: 'lk_char', name: 'Lekki Charcoal', cat: 'stone', kind: 'solid', solid: true, hex: '#3c4046', mortar: '#3c4046', desc: 'Lekki Charcoal' },
+      { id: 'lk_black', name: 'Lekki Black Metal', cat: 'stone', kind: 'solid', solid: true, hex: '#17191d', mortar: '#17191d', desc: 'Lekki Black Metal' },
+      { id: 'lk_tan', name: 'Lekki Tan Panel', cat: 'stone', kind: 'solid', solid: true, hex: '#d79c55', mortar: '#d79c55', desc: 'Lekki Tan Panel' },
+      { id: 'lk_brown', name: 'Lekki Brown Panel', cat: 'stone', kind: 'solid', solid: true, hex: '#7a4a26', mortar: '#7a4a26', desc: 'Lekki Brown Panel' },
+      { id: 'lk_blue', name: 'Lekki Blue Frame', cat: 'stone', kind: 'solid', solid: true, hex: '#11648c', mortar: '#11648c', desc: 'Lekki Blue Frame' },
+      { id: 'lk_glass', name: 'Lekki Dark Glass', cat: 'stone', kind: 'solid', solid: true, hex: '#1c252c', mortar: '#1c252c', desc: 'Lekki Dark Glass' },
+      { id: 'lk_road', name: 'Lekki Road', cat: 'stone', kind: 'solid', solid: true, hex: '#6f7276', mortar: '#6f7276', desc: 'Lekki Road' },
+      { id: 'lk_lawn', name: 'Lekki Lawn', cat: 'stone', kind: 'solid', solid: true, hex: '#4f7a28', mortar: '#4f7a28', desc: 'Lekki Lawn' },
+      { id: 'lk_leaf', name: 'Lekki Foliage', cat: 'stone', kind: 'solid', solid: true, hex: '#2f5f22', mortar: '#2f5f22', desc: 'Lekki Foliage' },
+      { id: 'lk_rail', name: 'Lekki Glass Rail', cat: 'stone', kind: 'solid', solid: true, hex: '#8fb8c4', mortar: '#8fb8c4', desc: 'Balustrade glass', opacity: 0.45 },
+      { id: 'lk_stripe', name: 'Lekki Grooved Cladding', cat: 'brick', kind: 'cladding', hex: '#7d8085', mortar: '#4b4f55', desc: 'Horizontal grey cladding' },
       { id: 'Color_000', name: 'Color_000', cat: 'brick', kind: 'stone', hex: '#e2e8f0', mortar: '#cbd5e1', desc: 'Light architectural concrete' },
       { id: 'asphalt', name: 'Asphalt Road', cat: 'stone', kind: 'stone', hex: '#64748b', mortar: '#475569', desc: 'Multi-lane road asphalt' },
       { id: 'soil', name: 'Excavation Soil', cat: 'stone', kind: 'stone', hex: '#b45309', mortar: '#92400e', desc: 'Excavated earth pit' },
@@ -349,10 +362,153 @@
       { pos: [26, 20, 28], target: [0, 1, 0] },
       { pos: [-24, 18, 26], target: [0, 1, 0] },
       { pos: [0, 38, 12], target: [0, 0, 0] },
-      { pos: [22, 24, 24], target: [0, 0.5, 0] },
+      { pos: [-19.5, 4.5, 27], target: [-0.8, 7.4, -1.5] },   // Lekki Apartment street view
       { pos: [30, 14, -20], target: [0, 2, 0] },
       { pos: [18, 18, 28], target: [0, 1, 0] },
     ];
+
+    // ---- Lekki Apartment: 4 residential floors over open parking, boundary wall and gatehouse ----
+    // Front (road) face looks +Z, long balcony side looks -X. Units are metres.
+    function buildLekkiApartment() {
+      const objs = [];
+      const box = (name, x0, x1, y0, y1, z0, z1, matId, layerId = 'Building', extra) => {
+        objs.push({ id: uid(), name, kind: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, w: x1 - x0, h: y1 - y0, d: z1 - z0, matId, layerId, ...extra });
+      };
+      // Window on a face: 'f' = front (+Z, u runs along x), 's' = side (-X, u runs along z). p = wall plane.
+      const win = (face, p, u0, u1, y0, y1) => {
+        const part = (name, a, b, c, d, t, matId) => (face === 'f'
+          ? box(name, a, b, c, d, p, p + t, matId, 'Windows')
+          : box(name, p - t, p, c, d, a, b, matId, 'Windows'));
+        part('Window glass', u0, u1, y0, y1, 0.04, 'lk_glass');
+        part('Window frame', u0, u1, y1 - 0.08, y1, 0.09, 'lk_blue');
+        part('Window frame', u0, u1, y0, y0 + 0.08, 0.09, 'lk_blue');
+        const n = Math.max(1, Math.round((u1 - u0) / 0.75));
+        for (let i = 0; i <= n; i++) { const c = u0 + (u1 - u0 - 0.07) * i / n; part('Window mullion', c, c + 0.07, y0, y1, 0.09, 'lk_blue'); }
+      };
+      const floors = [3, 6, 9, 12];
+
+      // Ground, road, lawn
+      box('Road', -30, 24, -0.2, 0, 7.2, 20, 'lk_road', 'Site');
+      box('Paving', -7.5, 24, -0.2, 0.01, -18, 7.2, 'lk_road', 'Site');
+      box('Lawn', -30, -7.5, -0.2, 0.03, -18, 7.2, 'lk_lawn', 'Site');
+
+      // Parking columns
+      for (const x of [-5.3, -1.5, 2, 5.1]) for (const z of [3.6, -0.5, -4.5, -8.5, -13.6]) box('Parking column', x, x + 0.3, 0, 3, z, z + 0.3, 'lk_grey', 'Structure');
+
+      // Main volume (the balcony bays are recesses in the side face)
+      box('First floor slab', -5.7, 5.6, 2.85, 3.15, -14.2, 4.2, 'lk_white', 'Structure');
+      box('Core front', -5.5, 5.5, 3.15, 15, -0.2, 4, 'lk_white');
+      box('Core middle', -4.3, 5.5, 3.15, 15, -2.6, -0.2, 'lk_white');
+      box('Core dark bay', -5.5, 5.5, 3.15, 15, -7.8, -2.6, 'lk_white');
+      box('Core rear', -4.6, 5.5, 3.15, 15, -14, -7.8, 'lk_stripe');
+
+      // Front face: left bay (grey cladding)
+      box('Cladding front left', -5.52, -1.7, 3.15, 15, 3.95, 4.06, 'lk_stripe', 'Facade');
+      box('White pier', -1.7, -1.35, 3.15, 15.3, 3.9, 4.25, 'lk_white', 'Facade');
+      for (const y of floors) win('f', 4.06, -4.2, -2.6, y + 0.15, y + 2.45);
+      for (const y of [6, 9]) box('Floor band front', -5.95, -1.35, y - 0.3, y + 0.05, 4, 4.6, 'lk_white', 'Facade');
+
+      // Vertical dark slat screen
+      box('Slat backing', -1.35, 0.25, 3.15, 15.3, 3.9, 4.12, 'lk_black', 'Facade');
+      for (let x = -1.3; x < 0.2; x += 0.2) box('Slat fin', x, x + 0.08, 3.15, 15.3, 4.12, 4.3, 'lk_char', 'Facade');
+
+      // Front face: right bay
+      box('Cladding top right', 0.25, 4.95, 12.1, 15, 3.95, 4.05, 'lk_stripe', 'Facade');
+      box('White end pier', 4.95, 5.6, 3.15, 15.2, 3.9, 4.4, 'lk_white', 'Facade');
+      floors.forEach((y, i) => {
+        if (i % 2 === 0) {
+          box('Tan panel', 2.4, 4.85, y + 0.25, y + 2.45, 4, 4.07, 'lk_tan', 'Facade');
+          box('Frame bottom', 0.3, 5.3, y - 0.15, y + 0.2, 4, 4.55, 'lk_white', 'Facade');
+          box('Frame top', 0.3, 5.3, y + 2.55, y + 2.9, 4, 4.55, 'lk_white', 'Facade');
+          box('Frame left', 0.3, 0.65, y + 0.2, y + 2.55, 4, 4.55, 'lk_white', 'Facade');
+          box('Frame right', 4.95, 5.3, y + 0.2, y + 2.55, 4, 4.55, 'lk_white', 'Facade');
+        }
+        win('f', 4.07, 0.9, 2.4, y + 0.3, y + 2.4);
+        win('f', 4.07, 3.7, 4.35, y + 0.3, y + 2.4);
+      });
+
+      // Side face, front part (matches the front-left bay)
+      box('Cladding side front', -5.56, -5.5, 3.15, 15, 0, 3.9, 'lk_stripe', 'Facade');
+      box('Side slat backing', -5.64, -5.5, 3.15, 14.6, 0.7, 2, 'lk_black', 'Facade');
+      for (let z = 0.75; z < 1.95; z += 0.22) box('Side slat fin', -5.74, -5.64, 3.15, 14.6, z, z + 0.08, 'lk_char', 'Facade');
+      for (const y of floors) win('s', -5.56, 2.6, 3.2, y + 0.2, y + 2.4);
+      for (const y of [6, 9]) box('Floor band side', -6.1, -5.5, y - 0.3, y + 0.05, -0.1, 4.6, 'lk_white', 'Facade');
+      box('Brown panel', -5.6, -5.56, 6.05, 8.7, 2.1, 3.9, 'lk_brown', 'Facade');
+
+      // Balcony bay
+      for (const y of floors) {
+        box('Balcony slab', -5.6, -4.3, y - 0.15, y + 0.05, -2.6, -0.2, 'lk_white', 'Balconies');
+        box('Balcony door', -4.36, -4.3, y + 0.05, y + 2.3, -1.9, -0.8, 'lk_brown', 'Balconies');
+        box('Glass rail', -5.58, -5.54, y + 0.05, y + 1.0, -2.6, -0.2, 'lk_rail', 'Balconies');
+        box('Handrail', -5.62, -5.52, y + 1.0, y + 1.08, -2.6, -0.2, 'lk_black', 'Balconies');
+      }
+
+      // Projecting charcoal window bay: frames around floor pairs
+      for (const [y0, y1] of [[3.2, 8.7], [9.2, 14.2]]) {
+        box('Dark frame bottom', -6.2, -5.5, y0, y0 + 0.35, -7.5, -2.6, 'lk_char', 'Facade');
+        box('Dark frame top', -6.2, -5.5, y1 - 0.35, y1, -7.5, -2.6, 'lk_char', 'Facade');
+        box('Dark frame end', -6.2, -5.5, y0 + 0.35, y1 - 0.35, -2.95, -2.6, 'lk_char', 'Facade');
+        box('Dark frame end', -6.2, -5.5, y0 + 0.35, y1 - 0.35, -7.5, -7.15, 'lk_char', 'Facade');
+      }
+      box('Dark frame mid rail', -6.1, -5.5, 5.8, 6.1, -7.15, -2.95, 'lk_char', 'Facade');
+      box('Dark frame mid rail', -6.1, -5.5, 11.6, 11.9, -7.15, -2.95, 'lk_char', 'Facade');
+      for (const y of floors) {
+        win('s', -5.5, -4.3, -3.2, y + 0.35, y + 2.3);
+        win('s', -5.5, -6.9, -5.9, y + 0.35, y + 2.3);
+        for (let z = -5.6; z < -4.6; z += 0.22) box('Bay slat', -5.62, -5.5, y + 0.1, y + 2.7, z, z + 0.09, 'lk_black', 'Facade');
+      }
+
+      // Tall leaning white fin
+      box('Side fin', -6.6, -5.5, 3, 14.9, -8.35, -7.95, 'lk_white', 'Facade', { rx: -0.035 });
+
+      // Rear bay: balconies, planters, projecting slabs
+      for (const y of floors) {
+        box('Rear slab', -6.3, -4.5, y - 0.15, y + 0.1, -14.6, -8.3, 'lk_white', 'Balconies');
+        win('s', -4.6, -13, -11.9, y + 0.15, y + 2.4);
+        win('s', -4.6, -10.2, -8.9, y + 0.15, y + 2.4);
+        box('Rear glass rail', -6.15, -6.11, y + 0.1, y + 1.05, -10.8, -8.4, 'lk_rail', 'Balconies');
+        if (y < 12) {
+          box('Planter', -5.9, -5.4, y + 0.1, y + 0.5, -9.6, -9.1, 'lk_brown', 'Landscape');
+          box('Plant', -6.0, -5.3, y + 0.5, y + 1.6, -9.7, -9.0, 'lk_leaf', 'Landscape');
+        }
+      }
+      box('Rear brown panel', -4.66, -4.6, 6.1, 8.8, -11.8, -10.3, 'lk_brown', 'Facade');
+
+      // Roofs: two sloping blades over the front bay, flat slabs elsewhere
+      const tilt = -0.17;
+      box('Roof blade upper', -6.5, -1.4, 16.05, 16.45, -5.6, 5.2, 'lk_white', 'Roof', { rx: tilt });
+      box('Roof blade lower', -6.2, -1.4, 14.85, 15.15, -4.6, 4.9, 'lk_white', 'Roof', { rx: tilt });
+      box('Roof infill', -5.3, -1.5, 15, 15.9, 0.2, 3.7, 'lk_white', 'Roof');
+      box('Roof slab right', -0.1, 6.3, 15.3, 15.75, -2, 5.1, 'lk_white', 'Roof');
+      for (let x = 0.4; x < 6; x += 0.28) box('Soffit louvre', x, x + 0.12, 15.14, 15.3, 4.2, 5, 'lk_char', 'Roof');
+      box('Roof slab rear', -5.9, 5.8, 15, 15.3, -14.4, -5, 'lk_white', 'Roof');
+
+      // Boundary wall and gatehouse
+      box('Boundary wall', -7.5, -7.25, 0, 2.3, -15, 4.6, 'lk_grey', 'Site');
+      box('Corner pylon', -7.55, -5.2, 0, 3.9, 4.6, 7, 'lk_white', 'Gatehouse');
+      box('Pylon side infill', -7.57, -7.5, 0, 3.0, 4.6, 6.2, 'lk_grey', 'Gatehouse');
+      box('Gatehouse screen wall', -5.2, -1.6, 0, 3.3, 6.2, 6.8, 'lk_white', 'Gatehouse');
+      box('Screen backing', -5.0, -1.8, 1.5, 3.2, 6.8, 6.84, 'lk_white', 'Gatehouse');
+      for (let x = -4.95; x < -1.85; x += 0.2) box('Screen fin', x, x + 0.08, 1.5, 3.2, 6.84, 6.98, 'lk_black', 'Gatehouse');
+      box('Sign panel', -5.0, -1.8, 0.35, 1.45, 6.8, 6.9, 'lk_tan', 'Gatehouse');
+      objs.push({ id: uid(), name: 'Sign', kind: 'text', text: 'LEKKI APARTMENT', x: -3.4, y: 0.92, z: 6.98, size: 0.55, depth: 0.08, rot: 0, upright: true, color: '#1b1d22', matId: 'lk_char', layerId: 'Gatehouse' });
+      box('Guard room', -1.6, 2.6, 0, 2.95, 5, 6.5, 'lk_grey', 'Gatehouse');
+      box('Guard room canopy', -5.2, 3.1, 3.05, 3.55, 4.7, 7.05, 'lk_white', 'Gatehouse');
+      box('Plinth line', -1.6, 2.6, 0.55, 0.62, 6.5, 6.54, 'lk_white', 'Gatehouse');
+      win('f', 6.5, -1.2, -0.7, 1.55, 2.45);
+      win('f', 6.5, -0.1, 2.2, 1.1, 2.5);
+      box('Rear boundary wall', 5.6, 14, 0, 3, -6, -5.7, 'lk_grey', 'Site');
+
+      // Parked car and trees
+      box('Car body', 4.4, 7.6, 0.35, 1.1, 2.4, 4.0, 'lk_white', 'Site');
+      box('Car cabin', 5.1, 6.9, 1.1, 1.7, 2.5, 3.9, 'lk_glass', 'Site');
+      for (const x of [4.8, 6.6]) box('Wheel', x, x + 0.6, 0.02, 0.6, 3.9, 4.08, 'lk_black', 'Site');
+      for (const [x, z, h] of [[9, -8, 5.5], [11.5, -7.5, 4.6]]) {
+        box('Tree trunk', x - 0.15, x + 0.15, 0, h - 1, z - 0.15, z + 0.15, 'lk_brown', 'Landscape');
+        for (let k = 0; k < 3; k++) box('Tree crown', x - 1.3 + k * 0.35, x + 1.3 - k * 0.35, h - 1.6 + k * 0.7, h - 0.9 + k * 0.7, z - 1.2 + k * 0.3, z + 1.2 - k * 0.3, 'lk_leaf', 'Landscape', { rot: k * 0.6 });
+      }
+      return objs;
+    }
 
     function buildConstructionSite() {
       const objs = [];
@@ -418,6 +574,15 @@
 
     const INITIAL_LAYERS = [
       { id: 'Layer0', name: 'Layer0', visible: true, color: '#94a3b8' },
+      { id: 'Building', name: 'Building', visible: true, color: '#e2e8f0' },
+      { id: 'Structure', name: 'Structure', visible: true, color: '#94a3b8' },
+      { id: 'Facade', name: 'Facade', visible: true, color: '#64748b' },
+      { id: 'Windows', name: 'Windows', visible: true, color: '#0ea5e9' },
+      { id: 'Balconies', name: 'Balconies', visible: true, color: '#a16207' },
+      { id: 'Roof', name: 'Roof', visible: true, color: '#f43f5e' },
+      { id: 'Gatehouse', name: 'Gatehouse', visible: true, color: '#f59e0b' },
+      { id: 'Site', name: 'Site', visible: true, color: '#84cc16' },
+      { id: 'Landscape', name: 'Landscape', visible: true, color: '#16a34a' },
       { id: 'FACADE 3', name: 'FACADE 3', visible: true, color: '#60a5fa' },
       { id: 'FACADE 4', name: 'FACADE 4', visible: true, color: '#f472b6' },
       { id: 'SECTION A', name: 'SECTION A', visible: true, color: '#f59e0b' },
@@ -425,7 +590,8 @@
     ];
 
     const state = {
-      objects: buildConstructionSite(),
+      objects: buildLekkiApartment(),
+      paperBg: true,
       layers: JSON.parse(JSON.stringify(INITIAL_LAYERS)),
       activeLayerId: 'Layer0',
       activeMatId: 'Color_000',
@@ -433,10 +599,10 @@
       realistic: false,
       showEdges: true,
       showAxes: false,
-      showGrid: true,
+      showGrid: false,
       shadows: true,
       visualStyle: 'cad',      // cad = Shaded with Edges (default) | shaded | realistic | hidden
-      showCallouts: true,
+      showCallouts: false,
       showCube: true,
     };
     const isFlat = () => state.visualStyle === 'cad' || state.visualStyle === 'shaded';
@@ -598,7 +764,7 @@
       const real = isReal();
       sky.visible = real;
       groundMesh.visible = real;
-      scene.background = real ? null : new THREE.Color(state.paperBg ? 0xffffff : (isDarkTheme() ? 0x1a212d : 0xeef2f7));
+      scene.background = real ? null : new THREE.Color(state.paperBg ? (state.objects.some(o => o.matId === 'lk_white') ? 0xd5e2e2 : 0xffffff) : (isDarkTheme() ? 0x1a212d : 0xeef2f7));
       scene.fog = real ? new THREE.Fog(HAZE, 90, 260) : null;
       scene.environment = real && envRT ? envRT.texture : null;
       scene.environmentIntensity = 0.55;
@@ -1321,7 +1487,7 @@
       const LAYERS = 12;
       const mat = new THREE.MeshStandardMaterial({
         map: tex, alphaTest: 0.5, side: THREE.DoubleSide,
-        color: selected ? 0x38bdf8 : (isReal() ? 0x1e293b : 0xe8eef6), roughness: 0.45, metalness: 0.15,
+        color: selected ? 0x38bdf8 : (obj.color || (isReal() ? 0x1e293b : 0xe8eef6)), roughness: 0.45, metalness: 0.15,
       });
       const geom = new THREE.PlaneGeometry(w, h);
       const inner = new THREE.Group();
@@ -1449,9 +1615,12 @@
           emissiveIntensity: isSel(obj.id) ? 0.18 : 0,
         });
         if (mdef.opacity < 1) { mat.transparent = true; mat.opacity = mdef.opacity; }
+        // Lekki materials get a soft fill light so the elevations read as brightly as the design drawing
+        if (flat && !state.hiddenLine && !isSel(obj.id) && String(obj.matId).startsWith('lk_')) { mat.emissive.copy(mat.color); mat.emissiveIntensity = 0.28; }
         const mesh = new THREE.Mesh(geom, mat);
         mesh.position.set(obj.x, obj.y, obj.z);
         if (obj.rot) mesh.rotation.y = obj.rot;
+        if (obj.rx) mesh.rotation.x = obj.rx;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.userData.id = obj.id;
@@ -1884,6 +2053,7 @@
         ['Toggle Default Tray', () => document.getElementById('tray').classList.toggle('hidden')],
       ],
       extensions: [
+        ['Load Lekki Apartment', () => loadLekkiApartment()],
         ['Load Construction Site', () => { state.objects = buildConstructionSite(); pushHistory(); rebuildScene(); }],
         ['Load Mansard Palace', () => { state.paperBg = false; state.objects = buildSamplePalace(); pushHistory(); rebuildScene(); }],
         ['Add Excavator', () => document.getElementById('ext-add-excavator').click()],
@@ -2114,6 +2284,13 @@
       placeCam({ pos: [3.4, 9.2, 5.6], target: [-0.6, 0, -2] }); controls.update();
     }
     document.getElementById('rb-apartment').onclick = loadSampleApartment;
+    function loadLekkiApartment() {
+      state.objects = buildLekkiApartment(); selectedId = null; state.showCallouts = false; state.paperBg = true; state.showGrid = false;
+      for (const l of INITIAL_LAYERS) if (!state.layers.some(x => x.id === l.id)) state.layers.push({ ...l });
+      pushHistory(); goto3d(); renderLayers(); applyVisualStyle('cad', true); state.showGrid = false; rebuildScene(); cadSyncUI();
+      placeCam(SCENES_CAM[3]); controls.update();
+    }
+    document.getElementById('rb-lekki').onclick = loadLekkiApartment;
 
     document.getElementById('rb-sample').onclick = () => { state.paperBg = false; state.objects = buildSamplePalace(); selectedId = null; pushHistory(); rebuildScene(); };
     document.getElementById('rb-save').onclick = () => {
@@ -4711,7 +4888,7 @@
     itemsInit();
     acCoreInit();
     rebuildScene();
-    setViewPreset('SW Isometric', true);
+    placeCam(SCENES_CAM[3]); controls.update();
 
     function animate() {
       requestAnimationFrame(animate);
