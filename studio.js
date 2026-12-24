@@ -3854,8 +3854,11 @@
     }
     function itemsToggle(show) {
       if (!itemsReady) return;
-      const on = show == null ? getComputedStyle(IT.panel).display === 'none' : show;
-      IT.panel.style.display = on ? 'flex' : 'none';
+      const slot = document.getElementById('acc-items'), head = slot.previousElementSibling, tray = document.getElementById('tray');
+      const on = show == null ? slot.classList.contains('collapsed') || tray.classList.contains('hidden') : show;
+      slot.classList.toggle('collapsed', !on);
+      head.querySelector('span').textContent = (on ? '▾' : '▸') + ' Items';
+      if (on) { tray.classList.remove('hidden'); head.scrollIntoView({ block: 'start' }); }
       if (on) itemsRender(); else if (IT.placing) itemsStopPlacing();
       const b = document.getElementById('cad-items'); if (b) b.classList.toggle('on', on);
     }
@@ -3877,7 +3880,9 @@
 #it-sel .row { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
 #it-sel button, #it-panel .foot button { height:24px; padding:0 9px; border-radius:3px; border:1px solid #46546a; background:#2f3a49; color:#e5ecf4; cursor:pointer; font-size:11px; }
 #it-sel button:hover, #it-panel .foot button:hover { background:#3c4b60; }
-#it-panel .foot { border-top:1px solid #394558; padding:6px 10px; color:#8fa0b5; font-size:10px; line-height:1.4; }`;
+#it-panel .foot { border-top:1px solid #394558; padding:6px 10px; color:#8fa0b5; font-size:10px; line-height:1.4; }
+#acc-items #it-panel { position:static; width:100%; height:440px; border:0; border-radius:0; box-shadow:none; }
+#acc-items #it-panel .hd { display:none; }`;
       document.head.appendChild(st);
       const p = document.createElement('div');
       p.id = 'it-panel';
@@ -3889,8 +3894,14 @@
           <button data-a="rl">⟲ Rotate</button><button data-a="rr">⟳ Rotate</button><button data-a="s-">Smaller</button><button data-a="s+">Larger</button>
           <button data-a="mv">Move</button><button data-a="dup">Duplicate</button><button data-a="del">Delete</button></div></div>
         <div class="foot">Pick an item, then click in the model to place it (it lands on the ground or on top of a surface). Keys: [ and ] rotate, Esc stops. Items show in plans and in the cost estimate.</div>`;
-      wrap.appendChild(p);
+      const slot = document.getElementById('acc-items');
+      slot.appendChild(p);
       IT.panel = p;
+      p.style.display = 'flex';
+      p.querySelector('#it-x').style.display = 'none';
+      slot.previousElementSibling.addEventListener('click', () => setTimeout(() => {
+        if (slot.classList.contains('collapsed')) { if (IT.placing) itemsStopPlacing(); } else itemsRender();
+      }, 0));
       p.querySelectorAll('.it-cat').forEach(b => b.onclick = () => { IT.cat = b.dataset.cat; IT.q = ''; p.querySelector('#it-q').value = ''; itemsRender(); });
       p.querySelector('#it-q').oninput = (e) => { IT.q = e.target.value; itemsRender(); };
       p.querySelector('#it-x').onclick = () => itemsToggle(false);
