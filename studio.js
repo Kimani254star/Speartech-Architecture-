@@ -3468,7 +3468,7 @@
     // =====================================================================
     var itemsReady = false;
     const IT = { panel: null, cat: 'Living', q: '', placing: null, placeRot: 0, ghost: null, thumbs: {}, thumbR: null };
-    const IT_CATS = ['Living', 'Bedroom', 'Kitchen & Bath', 'Vehicles', 'Plants', 'Outdoor', 'Blocks'];
+    const IT_CATS = ['Living', 'Bedroom', 'Kitchen & Bath', 'Vehicles', 'Plants', 'Outdoor', 'Office', 'Site', 'Blocks'];
     const C = { wood: 0xb98a5a, dwood: 0x6b4a2b, grey: 0x8b95a5, blue: 0x5b7fa6, white: 0xf1f5f9, steel: 0xaab4c0, black: 0x20242b,
       green: 0x3f8f4a, dgreen: 0x2f6b3a, lgreen: 0x7bbf5a, trunk: 0x7a5230, glass: 0x9fd3e6, red: 0xc0392b, sky: 0x2f6fb5, cream: 0xe9e1cf, skin: 0xd9a77c };
 
@@ -3677,6 +3677,38 @@
         for (const x of [-0.45, 0.45]) { B.box(0.55, 2.2, 0.62, x, 0, -0.01, C.white); B.box(0.54, 0.008, 0.004, x, 1.25, 0.302, C.black); B.box(0.015, 0.45, 0.025, x - 0.2 * Math.sign(x), 1.35, 0.315, C.steel); }
         B.box(0.35, 2.2, 0.04, 0, 0, -0.3, OAK); for (let i = 0; i <= 8; i++) B.box(0.35, 0.025, 0.6, 0, i * 0.27, -0.01, OAK); } },
     );
+
+    // ---- extra items: office, bathroom, outdoor, site ----
+    {
+      const W = 0xf1f3f5, K = 0x23262b, S = 0x9ca3af, O = 0xb98a55, D = 0x6b4a2b, B_ = 0x3b6ea5, R = 0xc0392b, G = 0x3f7d3a, Y = 0xe9b308, A = 0x8fc7d9;
+      const legs4 = (B, x, z, h, c = K) => { for (const i of [-x, x]) for (const k of [-z, z]) B.box(0.05, h, 0.05, i, 0, k, c); };
+      const add = (id, cat, name, w, d, h, price, build) => ITEM_DEFS.push({ id, cat, name, w, d, h, price, build });
+      add('officedesk', 'Office', 'Office desk', 1.4, 0.7, 0.75, 160, B => { B.box(1.4, 0.04, 0.7, 0, 0.71, 0, O); legs4(B, 0.65, 0.3, 0.71); B.box(0.4, 0.55, 0.6, 0.45, 0.16, 0, W); });
+      add('officechair', 'Office', 'Office chair', 0.6, 0.6, 1.1, 120, B => { B.cyl(0.3, 0.3, 0.04, 0, 0, 0, K); B.cyl(0.04, 0.04, 0.4, 0, 0.04, 0, S); B.box(0.5, 0.08, 0.5, 0, 0.44, 0, K); B.box(0.46, 0.55, 0.07, 0, 0.55, -0.22, K); });
+      add('computer', 'Office', 'Computer set', 0.6, 0.45, 0.45, 500, B => { B.box(0.55, 0.33, 0.03, 0, 0.1, -0.1, K); B.box(0.05, 0.1, 0.05, 0, 0, -0.1, S); B.box(0.4, 0.02, 0.15, 0, 0, 0.1, W); });
+      add('filecab', 'Office', 'Filing cabinet', 0.5, 0.6, 1.3, 110, B => { B.box(0.5, 1.3, 0.6, 0, 0, 0, S); for (const y of [0.35, 0.75, 1.15]) B.box(0.2, 0.03, 0.02, 0, y, 0.31, K); });
+      add('meeting', 'Office', 'Meeting table', 2.8, 1.2, 0.75, 450, B => { B.box(2.8, 0.05, 1.2, 0, 0.7, 0, D); for (const x of [-0.9, 0.9]) B.box(0.15, 0.7, 0.6, x, 0, 0, K); });
+      add('reception', 'Office', 'Reception counter', 2.2, 0.7, 1.1, 600, B => { B.box(2.2, 1.05, 0.12, 0, 0, 0.29, O); B.box(2.2, 0.04, 0.7, 0, 0.75, 0, W); B.box(2.3, 0.05, 0.25, 0, 1.05, 0.29, K); });
+      add('toilet2', 'Kitchen & Bath', 'WC with cistern', 0.4, 0.68, 0.8, 130, B => { B.cyl(0.17, 0.12, 0.4, 0, 0, 0.08, W); B.box(0.4, 0.45, 0.18, 0, 0.35, -0.24, W); });
+      add('basin2', 'Kitchen & Bath', 'Vanity basin with mirror', 0.8, 0.5, 1.8, 250, B => { B.box(0.8, 0.8, 0.5, 0, 0, 0, O); B.cyl(0.2, 0.15, 0.12, 0, 0.8, 0.02, W); B.box(0.7, 0.7, 0.03, 0, 1.1, -0.23, A); });
+      add('shower2', 'Kitchen & Bath', 'Glass shower', 0.9, 0.9, 2.1, 380, B => { B.box(0.9, 0.08, 0.9, 0, 0, 0, W); B.box(0.02, 2, 0.9, 0.44, 0.08, 0, A); B.box(0.9, 2, 0.02, 0, 0.08, 0.44, A); B.cyl(0.02, 0.02, 1.9, -0.38, 0.08, -0.38, S); B.cyl(0.12, 0.12, 0.03, -0.25, 1.95, -0.25, S); });
+      add('washer2', 'Kitchen & Bath', 'Washing machine', 0.6, 0.6, 0.85, 320, B => { B.box(0.6, 0.85, 0.58, 0, 0, 0, W); B.box(0.36, 0.36, 0.02, 0, 0.22, 0.3, K); B.box(0.55, 0.1, 0.02, 0, 0.72, 0.3, S); });
+      add('wardrobe3', 'Bedroom', 'Three-door wardrobe', 1.8, 0.6, 2.2, 520, B => { B.box(1.8, 2.2, 0.58, 0, 0, 0, O); for (const x of [-0.3, 0.3]) B.box(0.012, 2.1, 0.01, x, 0.05, 0.295, D); for (const x of [-0.4, 0.2, 0.4]) B.box(0.025, 0.3, 0.03, x, 1, 0.31, K); });
+      add('bunk', 'Bedroom', 'Bunk bed', 1.0, 2.0, 1.7, 300, B => { legs4(B, 0.47, 0.97, 1.7, D); for (const y of [0.3, 1.25]) { B.box(1, 0.1, 2, 0, y, 0, D); B.box(0.92, 0.15, 1.9, 0, y + 0.1, 0, B_); } });
+      add('bench2', 'Outdoor', 'Garden bench', 1.6, 0.6, 0.85, 90, B => { B.box(1.6, 0.05, 0.45, 0, 0.42, 0.03, O); B.box(1.6, 0.35, 0.05, 0, 0.5, -0.22, O); legs4(B, 0.72, 0.18, 0.42); });
+      add('umbrella', 'Outdoor', 'Patio umbrella set', 2.4, 2.4, 2.3, 180, B => { B.cyl(0.03, 0.03, 2.2, 0, 0, 0, S); B.cyl(0.05, 1.2, 0.35, 0, 1.95, 0, R); B.cyl(0.5, 0.5, 0.04, 0, 0.72, 0, W); });
+      add('pool', 'Outdoor', 'Swimming pool', 6.0, 3.0, 0.35, 8000, B => { B.box(6, 0.3, 3, 0, 0, 0, S); B.box(5.6, 0.02, 2.6, 0, 0.3, 0, 0x2aa7d8); });
+      add('streetlamp', 'Outdoor', 'Street light', 0.9, 0.3, 4.5, 250, B => { B.cyl(0.07, 0.1, 4.4, -0.3, 0, 0, K); B.box(0.8, 0.07, 0.07, 0.05, 4.35, 0, K); B.box(0.3, 0.1, 0.22, 0.35, 4.25, 0, Y); });
+      add('gate', 'Outdoor', 'Sliding gate', 4.0, 0.12, 2.0, 700, B => { for (let i = 0; i <= 20; i++) B.box(0.05, 1.9, 0.05, -2 + i * 0.2, 0.08, 0, K); for (const y of [0.1, 1.9]) B.box(4, 0.1, 0.1, 0, y, 0, K); });
+      add('solar', 'Outdoor', 'Solar panel rack', 2.0, 1.2, 0.6, 350, B => { legs4(B, 0.9, 0.5, 0.35, S); B.box(2, 0.05, 1.2, 0, 0.4, 0, 0x1d3a6e); });
+      add('tank', 'Site', 'Water tank on stand', 1.6, 1.6, 4.2, 600, B => { legs4(B, 0.65, 0.65, 2.4, S); B.box(1.6, 0.08, 1.6, 0, 2.4, 0, S); B.cyl(0.7, 0.7, 1.6, 0, 2.48, 0, K); });
+      add('generator', 'Site', 'Generator', 1.8, 0.9, 1.2, 4000, B => { B.box(1.8, 1.05, 0.9, 0, 0.1, 0, Y); B.box(1.9, 0.1, 1, 0, 0, 0, K); B.cyl(0.06, 0.06, 0.3, 0.7, 1.15, 0, K); });
+      add('mixer', 'Site', 'Concrete mixer', 1.3, 0.8, 1.4, 900, B => { legs4(B, 0.45, 0.3, 0.55); B.cyl(0.35, 0.45, 0.75, 0, 0.55, 0, Y); });
+      add('scaffold', 'Site', 'Scaffold tower', 2.0, 1.2, 4.0, 500, B => { legs4(B, 0.95, 0.55, 4, S); for (const y of [2, 3.9]) B.box(2, 0.06, 1.2, 0, y, 0, O); });
+      add('bricks', 'Site', 'Stack of blocks', 1.2, 0.8, 0.8, 80, B => { for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) B.box(0.38, 0.19, 0.8, -0.4 + i * 0.4, j * 0.2, 0, 0xa8543b); });
+      add('cone', 'Site', 'Safety cone', 0.4, 0.4, 0.7, 10, B => { B.box(0.4, 0.04, 0.4, 0, 0, 0, K); B.cyl(0.03, 0.15, 0.66, 0, 0.04, 0, 0xf97316); });
+      add('hedge', 'Plants', 'Hedge section', 2.0, 0.5, 1.0, 40, B => { B.box(2, 1, 0.5, 0, 0, 0, G); });
+    }
 
     const ITEM_MAP = Object.fromEntries(ITEM_DEFS.map(d => [d.id, d]));
 
