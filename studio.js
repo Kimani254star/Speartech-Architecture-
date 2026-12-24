@@ -5422,6 +5422,17 @@
       camera.position.sub(controls.target).multiplyScalar(size).add(t); controls.target.copy(t); controls.update();
     });
 
+    // used by auth.js to load and save the signed-in user's own drawing
+    window.studioData = {
+      get: () => ({ objects: state.objects, layers: state.layers }),
+      set(d) {
+        state.objects = Array.isArray(d.objects) ? d.objects : [];
+        if (Array.isArray(d.layers) && d.layers.length) state.layers = d.layers;
+        selectedId = null; history.splice(0, history.length, JSON.stringify(state.objects)); historyIdx = 0;
+        renderLayers(); rebuildScene();
+      },
+    };
+
     matsInit();
     mtPanel();
     renderMaterials();
