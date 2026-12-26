@@ -1,7 +1,9 @@
 /* Login for the 3D studio. Each user can read and write only their own drawing (enforced by studio-login.sql). */
 (function () {
-  const BASE = 'https://xglsampckermarjpczdf.supabase.co', KEY = 'sb_publishable_x-dPR7pzhvJgag9soW0I8w_yfKTmi6A';
-  const SKEY = 'archstudio_session';
+  const BASE = 'https://dvyboakfwecqnjqjczur.supabase.co', KEY = 'sb_publishable__bL-cHZPo4AejqQXtf0HTg_x5TjXPDe';
+  const SKEY = 'archstudio_session_v2';
+  // who used this device before the move to the shared project: their on-screen drawing is carried over
+  let oldEmail = ''; try { oldEmail = JSON.parse(localStorage.getItem('archstudio_session') || sessionStorage.getItem('archstudio_session')).email; } catch (e) {}
   const read = () => { try { return JSON.parse(localStorage.getItem(SKEY) || sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } };
   let session = read(), remember = !!localStorage.getItem(SKEY), saved = null, loading = false, mode = 'login';
   const clear = () => { session = saved = null; localStorage.removeItem(SKEY); sessionStorage.removeItem(SKEY); };
@@ -74,8 +76,9 @@
     loading = true;
     try {
       const rows = await api('/rest/v1/studio_drawings?select=data&user_id=eq.' + session.id, null, await token());
-      window.studioData.set(rows[0] ? rows[0].data : { objects: [] });
-      saved = JSON.stringify(window.studioData.get());
+      const carry = !rows[0] && oldEmail && oldEmail === session.email;
+      if (!carry) window.studioData.set(rows[0] ? rows[0].data : { objects: [] });
+      saved = carry ? '' : JSON.stringify(window.studioData.get());   // '' makes the next save upload it
       box.style.display = 'none'; msg('');
     } catch (err) {
       if (err.status === 401 || err.status === 400) clear();

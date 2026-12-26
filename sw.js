@@ -1,5 +1,5 @@
 /* network first, so updates show at once; the cache is only the offline fallback */
-const C = 'archstudio-v1';
+const C = 'archstudio-v2';
 const LIBS = ['unpkg.com', 'cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
